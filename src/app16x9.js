@@ -6,6 +6,7 @@ import {
 } from './engine16x9.js';
 import { Renderer16x9 } from './renderer16x9.js';
 import { sound16x9 } from './sound16x9.js';
+import { NetClient16x9, generateRoomCode } from './net16x9.js';
 
 const stageCanvas = document.getElementById('stageCanvas');
 const handCanvas = document.getElementById('handCanvas');
@@ -20,6 +21,10 @@ const aiStaminaFill = document.getElementById('aiStaminaFill');
 const gaugeNeedle = document.getElementById('gaugeNeedle');
 const angleBadge = document.getElementById('angleBadge');
 const handBox = document.getElementById('handBox');
+const rightOpponentTag = document.getElementById('rightOpponentTag');
+const pingBadge = document.getElementById('pingBadge');
+const countdownOverlay = document.getElementById('countdownOverlay');
+const countdownText = document.getElementById('countdownText');
 
 // Arc buttons container (Ebene 2 only)
 const arcLayer = document.getElementById('arcLayer');
@@ -46,6 +51,20 @@ const startPlayBtn = document.getElementById('startPlayBtn');
 const rematchBtn = document.getElementById('rematchBtn');
 const switchModeResultBtn = document.getElementById('switchModeResultBtn');
 
+// Online 1v1 Lobby elements
+const tabBtns = document.querySelectorAll('[data-play-tab]');
+const soloPanel = document.getElementById('soloPanel');
+const onlinePanel = document.getElementById('onlinePanel');
+const createRoomBtn = document.getElementById('createRoomBtn');
+const joinRoomInput = document.getElementById('joinRoomInput');
+const joinRoomBtn = document.getElementById('joinRoomBtn');
+const roomActiveBox = document.getElementById('roomActiveBox');
+const roomSetupBox = document.getElementById('roomSetupBox');
+const roomCodeDisplay = document.getElementById('roomCodeDisplay');
+const roomStatusText = document.getElementById('roomStatusText');
+const shareInviteBtn = document.getElementById('shareInviteBtn');
+const leaveRoomBtn = document.getElementById('leaveRoomBtn');
+
 const modeQuickBtns = document.querySelectorAll('[data-mode-quick]');
 const modeCards = document.querySelectorAll('[data-mode-card]');
 const diffBtns = document.querySelectorAll('[data-diff]');
@@ -61,20 +80,23 @@ const tuningResetBtn = document.getElementById('tuningResetBtn');
 const dangerGlowToggle = document.getElementById('tuneDangerGlow');
 
 // App state
+let playTab = 'solo'; // 'solo' | 'online'
 let currentMode = 'level2';
 let currentDifficulty = 'normal';
 let isPlaying = false;
+let isOnlineMatch = false;
 let ignorePortraitWarning = false;
 let tuning = { ...DEFAULT_TUNING_16X9 };
+let lastNetSendMs = 0;
+let rematchWaitingLocal = false;
+let rematchWaitingRemote = false;
 
-// Multi-Touch pointer state with strict Touch-Lock!
-// Outer pads steer the finger-free center sight circles (either 1:1 absolute mirror or relative touchpad).
+// Multi-Touch pointer state with strict Touch-Lock
 const pointers = {
   left: { id: null, active: false, isTouch: false, px: 0, py: 0, lastPx: 0, lastPy: 0, normX: 0, normY: 0, lastT: 0, flickSpeed: 0 },
   right: { id: null, active: false, isTouch: false, px: 0, py: 0, lastPx: 0, lastPy: 0, normX: 0, normY: 0, lastT: 0, flickSpeed: 0, lastTapMs: 0 }
 };
 
-// Desktop keyboard fallback
 const keys = new Set();
 const kbLeft = { x: 0, y: 0 };
 
@@ -82,6 +104,193 @@ function clamp(v, min, max) {
   return Math.max(min, Math.min(max, v));
 }
 
+// --- REALTIME 1v1 NETWORKING (CLOUDFLARE DURABLE OBJECTS) ---
+const net = new NetClient16x9({
+  onJoined(msg) {
+    roomSetupBox.classList.add('hidden');
+    roomActiveBox.classList.remove('hidden');
+    roomCodeDisplay.textContent = msg.room;
+    pingBadge.classList.remove('hidden');
+
+    if (msg.role === 'p2') {
+      // Guest automatically adopts Host's chosen mode
+      setMode(msg.mode || 'level2', false);
+      roomStatusText.textContent = 'Verbunden! Warte auf Match-Start…';
+      roomStatusText.className = 'room-status ready';
+    } else {
+      roomStatusText.textContent = msg.players >= 2
+        ? 'Gegner verbunden! Match startet…'
+        : 'Warte auf Freund… (1/2)';
+      roomStatusText.className = msg.players >= 2 ? 'room-status ready' : 'room-status waiting';
+      if (msg.players >= 2) {
+        hostLaunchOnlineMatch();
+      }
+    }
+  },
+
+  onPeerJoined() {
+    if (net.role === 'p1') {
+      roomStatusText.textContent = 'Freund ist beigetreten! Match startet…';
+      roomStatusText.className = 'room-status ready';
+      hostLaunchOnlineMatch();
+    }
+  },
+
+  onPeerLeft() {
+    const wasActive = isPlaying || !resultOverlay.classList.contains('hidden');
+    isPlaying = false;
+    countdownOverlay.classList.add('hidden');
+    if (wasActive) {
+      resultTitle.textContent = 'GEGNER GETRENNT';
+      resultTitle.className = 'result-title lose';
+      resultSub.textContent = 'Die Verbindung zum Freund wurde unterbrochen.';
+      resultStats.textContent = 'Raum bleibt offen – oder starte ein neues Match.';
+      rematchBtn.textContent = 'ZURÜCK ZUM MENÜ';
+      resultOverlay.classList.remove('hidden');
+    } else {
+      roomStatusText.textContent = 'Gegner hat verlassen – warte auf neuen Spieler… (1/2)';
+      roomStatusText.className = 'room-status waiting';
+    }
+  },
+
+  onRoomFull() {
+    roomStatusText.textContent = 'Raum ist bereits voll (2/2)! Erstelle einen neuen Raum.';
+    roomStatusText.className = 'room-status error';
+    roomActiveBox.classList.add('hidden');
+    roomSetupBox.classList.remove('hidden');
+  },
+
+  onRtt(ms) {
+    pingBadge.textContent = `${ms} ms`;
+  },
+
+  onError() {
+    roomStatusText.textContent = 'Verbindungsfehler zum 1v1-Server – bitte kurz erneut versuchen.';
+    roomStatusText.className = 'room-status error';
+  },
+
+  onClose() {
+    pingBadge.classList.add('hidden');
+  },
+
+  onMessage(msg) {
+    // Messages received by Host (p1) from Guest (p2)
+    if (net.role === 'p1') {
+      if (msg.type === 'g_in' && isPlaying) {
+        engine.setRemoteInput(msg);
+      } else if (msg.type === 'g_atk' && isPlaying) {
+        engine.triggerRemoteAttack(msg.move, tuning);
+      } else if (msg.type === 'g_cnt' && isPlaying) {
+        engine.triggerRemoteCounter(msg.move, tuning);
+      } else if (msg.type === 'g_boost' && isPlaying) {
+        engine.triggerRemoteBoost(tuning);
+      } else if (msg.type === 'rematch_req') {
+        rematchWaitingRemote = true;
+        if (rematchWaitingLocal) {
+          hostLaunchOnlineMatch();
+        } else {
+          rematchBtn.textContent = '🔥 FREUND WILL REMATCH – ANNEHMEN!';
+        }
+      }
+      return;
+    }
+
+    // Messages received by Guest (p2) from Host (p1)
+    if (net.role === 'p2') {
+      if (msg.type === 'start_countdown') {
+        setMode(msg.mode || 'level2', false);
+        if (msg.tuning) {
+          tuning.viscosity = msg.tuning.viscosity ?? tuning.viscosity;
+          tuning.counterWindow = msg.tuning.counterWindow ?? tuning.counterWindow;
+          tuning.armSpeed = msg.tuning.armSpeed ?? tuning.armSpeed;
+          tuning.staminaCost = msg.tuning.staminaCost ?? tuning.staminaCost;
+          syncSliders();
+        }
+        beginMatchWithCountdown('p2');
+      } else if (msg.type === 'snap') {
+        const wasFin = engine.finished;
+        engine.applyGuestSnapshot(msg.s, msg.ev, performance.now());
+        if (!wasFin && engine.finished) {
+          setTimeout(showResult, 500);
+        }
+      } else if (msg.type === 'rematch_req') {
+        rematchWaitingRemote = true;
+        if (!rematchWaitingLocal) {
+          rematchBtn.textContent = '🔥 FREUND WILL REMATCH – ANNEHMEN!';
+        }
+      }
+    }
+  }
+});
+
+function hostLaunchOnlineMatch() {
+  if (net.role !== 'p1' || !net.peerConnected) return;
+  rematchWaitingLocal = false;
+  rematchWaitingRemote = false;
+  net.send({
+    type: 'start_countdown',
+    mode: currentMode,
+    tuning: {
+      viscosity: tuning.viscosity,
+      counterWindow: tuning.counterWindow,
+      armSpeed: tuning.armSpeed,
+      staminaCost: tuning.staminaCost
+    }
+  });
+  beginMatchWithCountdown('p1');
+}
+
+function beginMatchWithCountdown(role) {
+  sound16x9.unlock();
+  isOnlineMatch = role === 'p1' || role === 'p2';
+  rightOpponentTag.textContent = isOnlineMatch ? 'FREUND' : 'KI';
+
+  engine.reset(currentMode, currentDifficulty, role);
+  kbLeft.x = 0;
+  kbLeft.y = 0;
+  pointers.left.normX = 0;
+  pointers.left.normY = 0;
+  pointers.right.normX = 0;
+  pointers.right.normY = 0;
+  rematchWaitingLocal = false;
+  rematchWaitingRemote = false;
+  rematchBtn.textContent = 'NOCHMAL';
+
+  startOverlay.classList.add('hidden');
+  resultOverlay.classList.add('hidden');
+  isPlaying = false;
+  handleResize();
+
+  // Crisp 3-2-1-LOS countdown for fair simultaneous online start!
+  const steps = ['3', '2', '1', 'LOS!'];
+  let i = 0;
+  countdownOverlay.classList.remove('hidden');
+  countdownText.textContent = steps[0];
+  sound16x9.playWarning();
+
+  const timer = setInterval(() => {
+    i += 1;
+    if (i < steps.length - 1) {
+      countdownText.textContent = steps[i];
+      sound16x9.playWarning();
+    } else if (i === steps.length - 1) {
+      countdownText.textContent = 'LOS!';
+      sound16x9.playCounterSuccess();
+      isPlaying = true;
+    } else {
+      clearInterval(timer);
+      countdownOverlay.classList.add('hidden');
+    }
+  }, 620);
+}
+
+function buildInviteUrl(code) {
+  const u = new URL(window.location.href);
+  u.searchParams.set('room', code);
+  return u.toString();
+}
+
+// --- LAYOUT & MODE CONTROLS ---
 function positionArcButtons() {
   const { leftBtns, rightBtns, btnSize } = renderer.getArcButtonPositions();
   attackBtns.forEach((btn, idx) => {
@@ -111,25 +320,37 @@ function handleResize() {
   checkOrientation();
 }
 
+function setPlayTab(tab) {
+  playTab = tab === 'online' ? 'online' : 'solo';
+  tabBtns.forEach((b) => b.classList.toggle('active', b.dataset.playTab === playTab));
+  soloPanel.classList.toggle('hidden', playTab !== 'solo');
+  onlinePanel.classList.toggle('hidden', playTab !== 'online');
+}
+
 function setMode(modeId, restartIfPlaying = false) {
   currentMode = MODES_16X9[modeId] ? modeId : 'level2';
   const meta = MODES_16X9[currentMode];
 
   modeQuickBtns.forEach((b) => b.classList.toggle('active', b.dataset.modeQuick === currentMode));
   modeCards.forEach((c) => c.classList.toggle('selected', c.dataset.modeCard === currentMode));
-
   arcLayer.classList.toggle('hidden', !meta.hasArcButtons);
-  engine.reset(currentMode, currentDifficulty);
 
-  if (restartIfPlaying) {
-    startMatch();
+  if (net.connected && net.role === 'p1') {
+    net.send({ type: 'mode_change', mode: currentMode });
+  }
+
+  if (!isOnlineMatch) {
+    engine.reset(currentMode, currentDifficulty, 'solo');
+    if (restartIfPlaying) startSoloMatch();
   }
 }
 
 function setDifficulty(diffId) {
   currentDifficulty = DIFFICULTIES_16X9[diffId] ? diffId : 'normal';
   diffBtns.forEach((b) => b.classList.toggle('active', b.dataset.diff === currentDifficulty));
-  engine.reset(currentMode, currentDifficulty);
+  if (!isOnlineMatch) {
+    engine.reset(currentMode, currentDifficulty, 'solo');
+  }
 }
 
 function setPadMode(mode) {
@@ -137,9 +358,13 @@ function setPadMode(mode) {
   padModeBtns.forEach((b) => b.classList.toggle('active', b.dataset.padMode === tuning.padMode));
 }
 
-function startMatch() {
+function startSoloMatch() {
   sound16x9.unlock();
-  engine.reset(currentMode, currentDifficulty);
+  net.disconnect();
+  isOnlineMatch = false;
+  rightOpponentTag.textContent = 'KI';
+  pingBadge.classList.add('hidden');
+  engine.reset(currentMode, currentDifficulty, 'solo');
   kbLeft.x = 0;
   kbLeft.y = 0;
   pointers.left.normX = 0;
@@ -154,6 +379,7 @@ function startMatch() {
 
 function openMenu() {
   isPlaying = false;
+  countdownOverlay.classList.add('hidden');
   resultOverlay.classList.add('hidden');
   startOverlay.classList.remove('hidden');
 }
@@ -166,16 +392,22 @@ function showResult() {
 
   resultTitle.textContent = won ? 'SIEG! ARM AUF DEM TISCH!' : 'NIEDERLAGE!';
   resultTitle.className = won ? 'result-title win' : 'result-title lose';
-  resultSub.textContent = `${meta.shortName} · ${DIFFICULTIES_16X9[currentDifficulty].label} · ${engine.time.toFixed(1)}s`;
+  resultSub.textContent = isOnlineMatch
+    ? `Online-1v1 (${net.room || ''}) · ${meta.shortName} · ${engine.time.toFixed(1)}s`
+    : `${meta.shortName} · ${DIFFICULTIES_16X9[currentDifficulty].label} · ${engine.time.toFixed(1)}s`;
   resultStats.textContent =
     currentMode === 'level2'
       ? `Konter: ${engine.stats.countersLanded} · Fehl-Konter: ${engine.stats.wrongCounters} · Treffer: ${engine.stats.movesLanded} · Boosts: ${engine.stats.boostsUsed}`
       : `Match-Dauer: ${engine.time.toFixed(1)}s · Slip-Boosts: ${engine.stats.boostsUsed}`;
-  switchModeResultBtn.textContent = `Zu ${MODES_16X9[other].shortName} wechseln`;
+
+  rematchBtn.textContent = isOnlineMatch ? 'REMATCH ANFRAGEN' : 'NOCHMAL';
+  switchModeResultBtn.textContent = isOnlineMatch
+    ? 'Zurück zum Menü'
+    : `Zu ${MODES_16X9[other].shortName} wechseln`;
   resultOverlay.classList.remove('hidden');
 }
 
-// --- MULTI-TOUCH & MOUSE CONTROLS (Outer Pads -> Center Finger-Free Sight Circles!) ---
+// --- MULTI-TOUCH & MOUSE CONTROLS ---
 function getCanvasPos(e) {
   const rect = stageCanvas.getBoundingClientRect();
   return { x: e.clientX - rect.left, y: e.clientY - rect.top };
@@ -192,20 +424,15 @@ function updatePointerSide(side, e, isDown = false, useViewDirect = false) {
   let nextNormY = p.normY;
 
   if (useViewDirect) {
-    // Desktop mouse directly hovering/dragging over the center sight circle
     const norm = renderer.screenToView(side, x, y);
     nextNormX = clamp(norm.x, -1.0, 1.0);
     nextNormY = clamp(norm.y, -1.0, 1.0);
   } else if (tuning.padMode === 'relative') {
-    // Laptop-style relative touchpad steering on outer pad
     const pad = side === 'left' ? renderer.layout.leftPad : renderer.layout.rightPad;
     if (!isDown) {
       const sensitivity = 1.45;
-      const dx = ((x - p.lastPx) / pad.r) * sensitivity;
-      const dy = ((y - p.lastPy) / pad.r) * sensitivity;
-      nextNormX = clamp(p.normX + dx, -0.95, 0.95);
-      nextNormY = clamp(p.normY + dy, -0.95, 0.95);
-      // Keep inside unit circle smoothly
+      nextNormX = clamp(p.normX + ((x - p.lastPx) / pad.r) * sensitivity, -0.95, 0.95);
+      nextNormY = clamp(p.normY + ((y - p.lastPy) / pad.r) * sensitivity, -0.95, 0.95);
       const d = Math.hypot(nextNormX, nextNormY);
       if (d > 0.92) {
         nextNormX = (nextNormX / d) * 0.92;
@@ -213,7 +440,6 @@ function updatePointerSide(side, e, isDown = false, useViewDirect = false) {
       }
     }
   } else {
-    // 1:1 Absolute Mirror Pad (top-left in outer pad = top-left in center sight circle!)
     const norm = renderer.screenToPad(side, x, y);
     nextNormX = clamp(norm.x, -1.0, 1.0);
     nextNormY = clamp(norm.y, -1.0, 1.0);
@@ -233,6 +459,33 @@ function updatePointerSide(side, e, isDown = false, useViewDirect = false) {
   p.flickSpeed = speed;
 }
 
+function fireBoostAction() {
+  if (!isPlaying) return;
+  if (engine.onlineRole === 'p2') {
+    net.send({ type: 'g_boost' });
+  } else {
+    engine.triggerBoost(tuning);
+  }
+}
+
+function fireAttackAction(moveId) {
+  if (!isPlaying) return false;
+  if (engine.onlineRole === 'p2') {
+    net.send({ type: 'g_atk', move: moveId });
+    return true;
+  }
+  return engine.triggerPlayerAttack(moveId, tuning);
+}
+
+function fireCounterAction(moveId) {
+  if (!isPlaying) return false;
+  if (engine.onlineRole === 'p2') {
+    net.send({ type: 'g_cnt', move: moveId });
+    return 'sent';
+  }
+  return engine.triggerCounter(moveId, tuning);
+}
+
 stageCanvas.addEventListener('pointerdown', (e) => {
   e.preventDefault();
   sound16x9.unlock();
@@ -248,11 +501,10 @@ stageCanvas.addEventListener('pointerdown', (e) => {
     try { stageCanvas.setPointerCapture(e.pointerId); } catch (_) {}
     updatePointerSide(side, e, true, useViewDirect);
 
-    // Double-tap on right pad triggers Aufhol-Boost (Slip) when no counter active
     if (side === 'right' && !engine.incomingMove) {
       const nowMs = performance.now();
       if (nowMs - pointers.right.lastTapMs < 290) {
-        engine.triggerBoost(tuning);
+        fireBoostAction();
         pointers.right.lastTapMs = 0;
       } else {
         pointers.right.lastTapMs = nowMs;
@@ -264,7 +516,6 @@ stageCanvas.addEventListener('pointerdown', (e) => {
 stageCanvas.addEventListener('pointermove', (e) => {
   if (!isPlaying) return;
 
-  // Desktop mouse convenience: hovering over right half steers right defense smoothly
   if (e.pointerType === 'mouse' && pointers.right.id === null && pointers.left.id === null) {
     const { x, y } = getCanvasPos(e);
     if (x >= renderer.width / 2) {
@@ -307,7 +558,7 @@ attackBtns.forEach((btn) => {
     sound16x9.unlock();
     if (!isPlaying) return;
     if (e.pointerId === pointers.left.id || e.pointerId === pointers.right.id) return;
-    const ok = engine.triggerPlayerAttack(btn.dataset.attack, tuning);
+    const ok = fireAttackAction(btn.dataset.attack);
     if (ok) {
       btn.classList.add('fired');
       setTimeout(() => btn.classList.remove('fired'), 180);
@@ -322,8 +573,8 @@ counterBtns.forEach((btn) => {
     sound16x9.unlock();
     if (!isPlaying) return;
     if (e.pointerId === pointers.left.id || e.pointerId === pointers.right.id) return;
-    const res = engine.triggerCounter(btn.dataset.counter, tuning);
-    if (res === 'success') {
+    const res = fireCounterAction(btn.dataset.counter);
+    if (res === 'success' || res === 'sent') {
       btn.classList.add('fired');
       setTimeout(() => btn.classList.remove('fired'), 220);
     } else if (res === 'wrong') {
@@ -340,15 +591,15 @@ window.addEventListener('keydown', (e) => {
   if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) {
     keys.add(k);
   }
-  if (k === '1') engine.triggerPlayerAttack('toproll', tuning);
-  if (k === '2') engine.triggerPlayerAttack('hook', tuning);
-  if (k === '3') engine.triggerPlayerAttack('hit', tuning);
-  if (k === 'j') engine.triggerCounter('toproll', tuning);
-  if (k === 'k') engine.triggerCounter('hook', tuning);
-  if (k === 'l') engine.triggerCounter('hit', tuning);
+  if (k === '1') fireAttackAction('toproll');
+  if (k === '2') fireAttackAction('hook');
+  if (k === '3') fireAttackAction('hit');
+  if (k === 'j') fireCounterAction('toproll');
+  if (k === 'k') fireCounterAction('hook');
+  if (k === 'l') fireCounterAction('hit');
   if (k === ' ') {
     e.preventDefault();
-    engine.triggerBoost(tuning);
+    fireBoostAction();
   }
 });
 
@@ -356,31 +607,101 @@ window.addEventListener('keyup', (e) => {
   keys.delete(e.key.toLowerCase());
 });
 
-// --- UI BUTTONS & TUNING ---
+// --- LOBBY & UI BUTTONS ---
+tabBtns.forEach((b) => b.addEventListener('click', () => setPlayTab(b.dataset.playTab)));
+
+createRoomBtn.addEventListener('click', () => {
+  sound16x9.unlock();
+  const code = generateRoomCode();
+  roomStatusText.textContent = 'Verbinde mit 1v1-Server…';
+  roomStatusText.className = 'room-status waiting';
+  net.connect(code, currentMode);
+});
+
+joinRoomBtn.addEventListener('click', () => {
+  sound16x9.unlock();
+  const code = joinRoomInput.value.trim().toUpperCase();
+  if (code.length < 2) return;
+  roomStatusText.textContent = `Trete Raum ${code} bei…`;
+  roomStatusText.className = 'room-status waiting';
+  net.connect(code, currentMode);
+});
+
+shareInviteBtn.addEventListener('click', async () => {
+  if (!net.room) return;
+  const inviteUrl = buildInviteUrl(net.room);
+  if (navigator.share) {
+    try {
+      await navigator.share({
+        title: 'GRIP / PRESSURE – 1v1 Armdrücken',
+        text: `Komm ins 1v1-Armdrücken! Raum-Code: ${net.room}`,
+        url: inviteUrl
+      });
+      return;
+    } catch (_) {
+      // Fall back to clipboard copy
+    }
+  }
+  try {
+    await navigator.clipboard.writeText(inviteUrl);
+    shareInviteBtn.textContent = '✓ Einladungslink kopiert!';
+    setTimeout(() => { shareInviteBtn.textContent = '🔗 Einladungslink teilen / kopieren'; }, 2000);
+  } catch (_) {
+    window.prompt('Einladungslink kopieren:', inviteUrl);
+  }
+});
+
+leaveRoomBtn.addEventListener('click', () => {
+  net.disconnect();
+  isOnlineMatch = false;
+  roomActiveBox.classList.add('hidden');
+  roomSetupBox.classList.remove('hidden');
+  // Clear ?room= from URL cleanly
+  const u = new URL(window.location.href);
+  if (u.searchParams.has('room')) {
+    u.searchParams.delete('room');
+    window.history.replaceState({}, '', u.toString());
+  }
+});
+
 rotateOverrideBtn.addEventListener('click', () => {
   ignorePortraitWarning = true;
   checkOrientation();
   handleResize();
 });
 
-modeQuickBtns.forEach((btn) => {
-  btn.addEventListener('click', () => setMode(btn.dataset.modeQuick, isPlaying));
-});
-modeCards.forEach((card) => {
-  card.addEventListener('click', () => setMode(card.dataset.modeCard, false));
-});
-diffBtns.forEach((btn) => {
-  btn.addEventListener('click', () => setDifficulty(btn.dataset.diff));
-});
-padModeBtns.forEach((btn) => {
-  btn.addEventListener('click', () => setPadMode(btn.dataset.padMode));
+modeQuickBtns.forEach((btn) => btn.addEventListener('click', () => setMode(btn.dataset.modeQuick, isPlaying && !isOnlineMatch)));
+modeCards.forEach((card) => card.addEventListener('click', () => setMode(card.dataset.modeCard, false)));
+diffBtns.forEach((btn) => btn.addEventListener('click', () => setDifficulty(btn.dataset.diff)));
+padModeBtns.forEach((btn) => btn.addEventListener('click', () => setPadMode(btn.dataset.padMode)));
+
+startPlayBtn.addEventListener('click', startSoloMatch);
+menuBtn.addEventListener('click', openMenu);
+
+rematchBtn.addEventListener('click', () => {
+  if (!isOnlineMatch) {
+    startSoloMatch();
+    return;
+  }
+  if (!net.connected || !net.peerConnected) {
+    openMenu();
+    return;
+  }
+  rematchWaitingLocal = true;
+  net.send({ type: 'rematch_req' });
+  if (net.role === 'p1' && rematchWaitingRemote) {
+    hostLaunchOnlineMatch();
+  } else {
+    rematchBtn.textContent = '⏳ Warte auf Gegner…';
+  }
 });
 
-startPlayBtn.addEventListener('click', startMatch);
-rematchBtn.addEventListener('click', startMatch);
-menuBtn.addEventListener('click', openMenu);
 switchModeResultBtn.addEventListener('click', () => {
-  setMode(currentMode === 'level1' ? 'level2' : 'level1', true);
+  if (isOnlineMatch) {
+    openMenu();
+  } else {
+    setMode(currentMode === 'level1' ? 'level2' : 'level1', true);
+  }
 });
 
 soundBtn.addEventListener('click', () => {
@@ -434,7 +755,7 @@ tuningResetBtn.addEventListener('click', () => {
   syncSliders();
 });
 
-// --- HUD SYNC + 60FPS GAME LOOP ---
+// --- HUD SYNC + 60FPS LOOP + 25Hz REALTIME SYNC ---
 function updateHudDom() {
   playerStaminaFill.style.width = `${Math.round(engine.playerStamina * 100)}%`;
   aiStaminaFill.style.width = `${Math.round(engine.aiStamina * 100)}%`;
@@ -468,7 +789,7 @@ function tick(now) {
   lastNow = now;
 
   if (isPlaying) {
-    // Desktop WASD movement for left attack
+    // Desktop WASD movement
     const kbSpeed = 2.4;
     let dx = 0;
     let dy = 0;
@@ -482,7 +803,6 @@ function tick(now) {
       kbLeft.y = clamp(kbLeft.y + (dy / len) * kbSpeed * dt, -0.88, 0.88);
     }
 
-    // In relative pad mode, keep last target even after lifting thumb!
     const leftTarget = pointers.left.active || tuning.padMode === 'relative'
       ? (pointers.left.active ? { x: pointers.left.normX, y: pointers.left.normY } : { x: kbLeft.x || pointers.left.normX, y: kbLeft.y || pointers.left.normY })
       : { x: kbLeft.x, y: kbLeft.y };
@@ -490,6 +810,11 @@ function tick(now) {
     const rightTarget = pointers.right.active || tuning.padMode === 'relative'
       ? { x: pointers.right.normX, y: pointers.right.normY }
       : null;
+
+    // Guest right-flick triggers remote Slip-Boost
+    if (engine.onlineRole === 'p2' && pointers.right.flickSpeed > 3.9 && !engine.incomingMove) {
+      fireBoostAction();
+    }
 
     engine.setInput(
       {
@@ -504,7 +829,29 @@ function tick(now) {
     const wasFinished = engine.finished;
     engine.step(dt, tuning, now);
 
-    if (!wasFinished && engine.finished) {
+    // 25 Hz Network Sync (every ~40ms)
+    if (isOnlineMatch && net.connected && net.peerConnected && now - lastNetSendMs >= 38) {
+      lastNetSendMs = now;
+      if (engine.onlineRole === 'p1') {
+        const events = engine.drainGuestEvents();
+        net.send({ type: 'snap', s: engine.getHostSnapshot(), ev: events.length ? events : undefined });
+      } else if (engine.onlineRole === 'p2') {
+        const rt = rightTarget || { x: pointers.right.normX, y: pointers.right.normY };
+        net.send({
+          type: 'g_in',
+          ax: Math.round(leftTarget.x * 1000) / 1000,
+          ay: Math.round(leftTarget.y * 1000) / 1000,
+          dx: Math.round(rt.x * 1000) / 1000,
+          dy: Math.round(rt.y * 1000) / 1000
+        });
+      }
+    }
+
+    if (!wasFinished && engine.finished && engine.onlineRole !== 'p2') {
+      // Flush final winning snapshot immediately to Guest!
+      if (engine.onlineRole === 'p1' && net.connected) {
+        net.send({ type: 'snap', s: engine.getHostSnapshot(), ev: engine.drainGuestEvents() });
+      }
       setTimeout(showResult, 500);
     }
   }
@@ -514,11 +861,24 @@ function tick(now) {
   requestAnimationFrame(tick);
 }
 
-// Init
+// Init + Auto-Join if ?room=XXXX is in the URL!
 syncSliders();
 setMode('level2', false);
 setDifficulty('normal');
 handleResize();
 window.addEventListener('resize', handleResize);
 window.addEventListener('orientationchange', () => setTimeout(handleResize, 120));
+
+const urlRoom = new URLSearchParams(window.location.search).get('room');
+if (urlRoom && urlRoom.trim().length >= 2) {
+  setPlayTab('online');
+  const cleanRoom = urlRoom.trim().toUpperCase();
+  joinRoomInput.value = cleanRoom;
+  roomStatusText.textContent = `Trete Einladungs-Raum ${cleanRoom} bei…`;
+  roomStatusText.className = 'room-status waiting';
+  net.connect(cleanRoom, currentMode);
+} else {
+  setPlayTab('solo');
+}
+
 requestAnimationFrame(tick);

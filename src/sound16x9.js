@@ -35,6 +35,7 @@ class SoundHaptics16x9 {
 
   _rawVibrate(pattern) {
     if (!this.vibrateEnabled) return;
+    if (navigator.userActivation && !navigator.userActivation.hasBeenActive) return;
     try {
       if (navigator && typeof navigator.vibrate === 'function') {
         navigator.vibrate(pattern);

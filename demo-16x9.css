@@ -683,6 +683,139 @@ html, body {
   margin-bottom: 8px;
 }
 
+/* Online 1v1 Tabs, Lobby & Countdown */
+.ping-badge {
+  font-size: 10px;
+  font-weight: 800;
+  font-family: ui-monospace, monospace;
+  color: #34d399;
+  background: rgba(7, 11, 20, 0.78);
+  border: 1px solid rgba(52, 211, 153, 0.45);
+  border-radius: 999px;
+  padding: 2px 7px;
+}
+
+.play-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  margin-bottom: 10px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 12px;
+  padding: 3px;
+}
+
+.play-tab {
+  border: none;
+  background: transparent;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 800;
+  padding: 8px 6px;
+  border-radius: 9px;
+  cursor: pointer;
+}
+
+.play-tab.active {
+  background: linear-gradient(135deg, rgba(56, 189, 248, 0.92), rgba(2, 132, 199, 0.92));
+  color: #03121e;
+}
+
+.online-box {
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 14px;
+  padding: 10px 12px;
+}
+
+.join-row {
+  display: flex;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.join-row input {
+  flex: 1;
+  min-width: 0;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: rgba(7, 11, 20, 0.82);
+  color: #ffffff;
+  border-radius: 10px;
+  padding: 9px 10px;
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  outline: none;
+}
+
+.join-btn {
+  border: 1px solid rgba(56, 189, 248, 0.65);
+  background: rgba(56, 189, 248, 0.18);
+  color: #e0f2fe;
+  border-radius: 10px;
+  padding: 0 14px;
+  font-size: 12.5px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.room-code-wrap {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: rgba(7, 11, 20, 0.72);
+  border: 1px solid rgba(56, 189, 248, 0.45);
+  border-radius: 11px;
+  padding: 8px 12px;
+  margin-bottom: 6px;
+}
+
+.room-code-label {
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--muted);
+  letter-spacing: 0.08em;
+}
+
+.room-code-val {
+  font-size: 22px;
+  font-weight: 900;
+  font-family: ui-monospace, monospace;
+  letter-spacing: 0.18em;
+  color: #38bdf8;
+}
+
+.room-status {
+  font-size: 12px;
+  font-weight: 700;
+  text-align: center;
+  padding: 4px 0;
+}
+.room-status.waiting { color: #fbbf24; }
+.room-status.ready { color: #34d399; }
+.room-status.error { color: #f87171; }
+
+.countdown-overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(4, 8, 16, 0.52);
+  z-index: 45;
+  pointer-events: none;
+}
+
+.countdown-text {
+  font-size: clamp(64px, 16vw, 118px);
+  font-weight: 900;
+  color: #fbbf24;
+  text-shadow: 0 6px 30px rgba(0, 0, 0, 0.9), 0 0 28px rgba(251, 191, 36, 0.8);
+  letter-spacing: 0.05em;
+}
+
 .hidden {
   display: none !important;
 }

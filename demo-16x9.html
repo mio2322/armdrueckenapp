@@ -71,12 +71,13 @@
         <div class="hud-bars">
           <div class="hud-name-row">
             <span>PANZER</span>
-            <span class="hud-role-tag">KI</span>
+            <span id="rightOpponentTag" class="hud-role-tag">KI</span>
           </div>
           <div class="stamina-track">
             <div id="aiStaminaFill" class="stamina-fill"></div>
           </div>
           <div class="util-strip">
+            <span id="pingBadge" class="ping-badge hidden">-- ms</span>
             <div class="mode-pill-group">
               <button class="mode-pill" data-mode-quick="level1" title="Ebene 1 – Clean">E1</button>
               <button class="mode-pill active" data-mode-quick="level2" title="Ebene 2 – Turnier 3+3">E2</button>
@@ -197,11 +198,21 @@
       </div>
     </div>
 
+    <!-- Online Countdown Overlay -->
+    <div id="countdownOverlay" class="countdown-overlay hidden">
+      <div id="countdownText" class="countdown-text">3</div>
+    </div>
+
     <!-- Start Menu Overlay -->
     <div id="startOverlay" class="overlay">
       <div class="modal-card">
         <h1 class="modal-title">GRIP / PRESSURE · 16:9 TURNIER</h1>
         <p class="modal-sub">🇩🇪 Normalo vs. 🇹🇷 Panzer · Action-Manga × Liquid Glass</p>
+
+        <div class="play-tabs">
+          <button class="play-tab active" data-play-tab="solo">🤖 Gegen KI</button>
+          <button class="play-tab" data-play-tab="online">⚔️ 1v1 gegen Freund (Online)</button>
+        </div>
 
         <div class="mode-grid">
           <button class="mode-card" data-mode-card="level1">
@@ -209,7 +220,7 @@
               <span>Ebene 1 – Clean</span>
               <span class="pill-tag">0 Buttons</span>
             </div>
-            <p>Pures 2-Daumen-Duell: Verfolgen, zähe Masse beidseitig, Atem-Kern &amp; Armwinkel. Flick/Doppeltip rechts = Slip-Boost.</p>
+            <p>Pures 2-Daumen-Duell: Verfolgen, zähe Masse beidseitig, Atem-Kern &amp; Armwinkel.</p>
           </button>
 
           <button class="mode-card selected" data-mode-card="level2">
@@ -217,21 +228,43 @@
               <span>Ebene 2 – Turnier</span>
               <span class="pill-tag gold">3 + 3 Moves</span>
             </div>
-            <p>Wegstoß (Cyan), Klebrig (Lila), Arm-Ruck (Gold) ↔ 3 passende Konter rechts. Falscher Konter = sofortiger Treffer!</p>
+            <p>Wegstoß (Cyan), Klebrig (Lila), Arm-Ruck (Gold) ↔ 3 passende Konter rechts.</p>
           </button>
         </div>
 
-        <div class="diff-row">
-          <button class="diff-btn" data-diff="easy">Leicht</button>
-          <button class="diff-btn active" data-diff="normal">Mittel</button>
-          <button class="diff-btn" data-diff="hard">Hart</button>
+        <!-- Solo vs KI Panel -->
+        <div id="soloPanel">
+          <div class="diff-row">
+            <button class="diff-btn" data-diff="easy">Leicht</button>
+            <button class="diff-btn active" data-diff="normal">Mittel</button>
+            <button class="diff-btn" data-diff="hard">Hart</button>
+          </div>
+          <p class="controls-note">
+            Desktop: <strong>WASD</strong> = Links · <strong>Maus</strong> = Rechts · <strong>1/2/3</strong> = Angriffe · <strong>J/K/L</strong> = Konter · <strong>Leertaste</strong> = Slip-Boost
+          </p>
+          <button id="startPlayBtn" class="primary-btn">MATCH STARTEN</button>
         </div>
 
-        <p class="controls-note">
-          Desktop: <strong>WASD</strong> = Links · <strong>Maus</strong> = Rechts · <strong>1/2/3</strong> = Angriffe · <strong>J/K/L</strong> = Konter · <strong>Leertaste</strong> = Slip-Boost
-        </p>
+        <!-- Online 1v1 Lobby Panel -->
+        <div id="onlinePanel" class="hidden">
+          <div id="roomSetupBox" class="online-box">
+            <button id="createRoomBtn" class="primary-btn">⚔️ 1v1-RAUM ERSTELLEN</button>
+            <div class="join-row">
+              <input id="joinRoomInput" type="text" maxlength="8" placeholder="Raum-Code (z. B. A7K2)" autocomplete="off" />
+              <button id="joinRoomBtn" class="join-btn">Beitreten</button>
+            </div>
+          </div>
 
-        <button id="startPlayBtn" class="primary-btn">MATCH STARTEN</button>
+          <div id="roomActiveBox" class="online-box hidden">
+            <div class="room-code-wrap">
+              <span class="room-code-label">RAUM-CODE</span>
+              <span id="roomCodeDisplay" class="room-code-val">----</span>
+            </div>
+            <div id="roomStatusText" class="room-status waiting">Warte auf Freund… (1/2)</div>
+            <button id="shareInviteBtn" class="primary-btn" style="margin-top:8px;">🔗 Einladungslink teilen / kopieren</button>
+            <button id="leaveRoomBtn" class="secondary-btn">Raum verlassen</button>
+          </div>
+        </div>
       </div>
     </div>
 
