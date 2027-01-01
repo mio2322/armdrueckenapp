@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="theme-color" content="#070a12" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+  <link rel="apple-touch-icon" href="./design/portrait_normalo_de.jpg" />
+  <title>GRIP / PRESSURE – 16:9 Turnier-Demo</title>
+  <link rel="stylesheet" href="./demo-16x9.css" />
+</head>
+<body>
+  <div class="viewport-16x9">
+    <!-- Layer 1: Clean 16:9 Action-Manga Tournament Background -->
+    <div id="bgScene" class="bg-scene"></div>
+
+    <!-- Layer 2: Interactive Liquid-Glass Canvas + Manga Impact FX -->
+    <canvas id="stageCanvas"></canvas>
+
+    <!-- Layer 3: Street-Fighter 16:9 Top HUD -->
+    <header class="sf-hud">
+      <!-- Left Fighter: DE Normalo (Player 1) -->
+      <div class="fighter-hud left">
+        <div class="portrait-frame">
+          <img src="./design/portrait_normalo_de.jpg" alt="Normalo DE" />
+          <span class="flag-chip" aria-label="Deutschland">🇩🇪</span>
+        </div>
+        <div class="hud-bars">
+          <div class="hud-name-row">
+            <span>NORMALO</span>
+            <span class="hud-role-tag">DU</span>
+          </div>
+          <div class="stamina-track">
+            <div id="playerStaminaFill" class="stamina-fill"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Center: Angle Gauge Arc + Dynamic Hand-Close-Up Manga Panel -->
+      <div class="center-hud">
+        <div class="angle-gauge-wrap">
+          <svg class="angle-arc-svg" viewBox="0 0 160 32" preserveAspectRatio="xMidYMax meet">
+            <defs>
+              <linearGradient id="armArcGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+                <stop offset="0%" stop-color="#ef4444" />
+                <stop offset="50%" stop-color="#facc15" />
+                <stop offset="100%" stop-color="#22c55e" />
+              </linearGradient>
+            </defs>
+            <path d="M 10 29 A 76 76 0 0 1 150 29" fill="none" stroke="rgba(10,14,24,0.85)" stroke-width="11" stroke-linecap="round" />
+            <path d="M 10 29 A 76 76 0 0 1 150 29" fill="none" stroke="url(#armArcGrad)" stroke-width="7" stroke-linecap="round" />
+            <line x1="80" y1="2" x2="80" y2="12" stroke="#ffffff" stroke-width="2" />
+          </svg>
+          <div id="gaugeNeedle" class="gauge-needle"></div>
+        </div>
+        <div id="handBox" class="hand-box">
+          <canvas id="handCanvas"></canvas>
+          <span id="angleBadge" class="angle-badge">0°</span>
+        </div>
+      </div>
+
+      <!-- Right Fighter: TR Panzer (AI Opponent) + Compact Utility Controls -->
+      <div class="fighter-hud right">
+        <div class="portrait-frame">
+          <img src="./design/portrait_panzer_tr.jpg" alt="Panzer TR" />
+          <span class="flag-chip" aria-label="Türkei">🇹🇷</span>
+        </div>
+        <div class="hud-bars">
+          <div class="hud-name-row">
+            <span>PANZER</span>
+            <span class="hud-role-tag">KI</span>
+          </div>
+          <div class="stamina-track">
+            <div id="aiStaminaFill" class="stamina-fill"></div>
+          </div>
+          <div class="util-strip">
+            <div class="mode-pill-group">
+              <button class="mode-pill" data-mode-quick="level1" title="Ebene 1 – Clean">E1</button>
+              <button class="mode-pill active" data-mode-quick="level2" title="Ebene 2 – Turnier 3+3">E2</button>
+            </div>
+            <button id="soundBtn" class="mini-btn" title="Ton an/aus">🔊</button>
+            <button id="vibBtn" class="mini-btn" title="Android-Vibration an/aus">📳</button>
+            <button id="tuningBtn" class="mini-btn" title="Live-Tuning">⚙️</button>
+            <button id="menuBtn" class="mini-btn" title="Menü">☰</button>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- Layer 4: Wild-Rift Floating Arc Buttons (Ebene 2 ONLY, >=16px gap & Touch-Lock!) -->
+    <div id="arcLayer" class="arc-layer">
+      <!-- Left 3 Attack Buttons: Wegstoß (Cyan) / Klebrig (Lila) / Arm-Ruck (Grün-Gold) -->
+      <button id="atkToproll" class="arc-btn cyan" data-attack="toproll" title="Wegstoß / Toproll (1)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+          <circle cx="12" cy="12" r="2.2" fill="currentColor" />
+          <path d="M8.5 8.5a5 5 0 0 0 0 7" />
+          <path d="M15.5 8.5a5 5 0 0 1 0 7" />
+          <path d="M5.5 5.8a9 9 0 0 0 0 12.4" />
+          <path d="M18.5 5.8a9 9 0 0 1 0 12.4" />
+        </svg>
+        <span class="arc-key">1</span>
+      </button>
+
+      <button id="atkHook" class="arc-btn purple" data-attack="hook" title="Klebrig / Hook (2)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M6 17v-5a6 6 0 0 1 12 0v5" />
+          <path d="M4.5 17h3M16.5 17h3" />
+          <path d="M6 14h2M16 14h2" />
+        </svg>
+        <span class="arc-key">2</span>
+      </button>
+
+      <button id="atkHit" class="arc-btn gold" data-attack="hit" title="Arm-Ruck / The Hit (3)">
+        <svg viewBox="0 0 24 24" fill="currentColor">
+          <path d="M13 2 4.5 13h6L9.5 22 19.5 10.5h-6L13 2Z" />
+        </svg>
+        <span class="arc-key">3</span>
+      </button>
+
+      <!-- Right 3 Mirrored Counter Buttons (color & icon matched!) -->
+      <button id="cntToproll" class="arc-btn cyan" data-counter="toproll" title="Konter 1: Schock-Schild gegen Wegstoß (J)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 3 5 6v6c0 4.5 3 7.5 7 9 4-1.5 7-4.5 7-9V6l-7-3Z" />
+          <path d="M9.5 9.5a3.5 3.5 0 0 0 0 5M14.5 9.5a3.5 3.5 0 0 1 0 5" />
+        </svg>
+        <span class="arc-key">J</span>
+      </button>
+
+      <button id="cntHook" class="arc-btn purple" data-counter="hook" title="Konter 2: Griff-Lösen gegen Klebrig (K)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 3 5 6v6c0 4.5 3 7.5 7 9 4-1.5 7-4.5 7-9V6l-7-3Z" />
+          <path d="M9 14v-2.5a3 3 0 0 1 6 0V14" />
+        </svg>
+        <span class="arc-key">K</span>
+      </button>
+
+      <button id="cntHit" class="arc-btn gold" data-counter="hit" title="Konter 3: Gegen-Block gegen Arm-Ruck (L)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 3 5 6v6c0 4.5 3 7.5 7 9 4-1.5 7-4.5 7-9V6l-7-3Z" />
+          <path d="M12.8 7.5 9.5 12h2.7l-.6 4.5 3.6-4.8h-2.7l.3-4.2Z" fill="currentColor" stroke="none" />
+        </svg>
+        <span class="arc-key">L</span>
+      </button>
+    </div>
+
+    <!-- Collapsible Live-Tuning Drawer -->
+    <aside id="tuningDrawer" class="tuning-drawer hidden">
+      <div class="tuning-head">
+        <span>⚙️ Live-Tuning (16:9 Demo)</span>
+        <button id="tuningCloseBtn" class="mini-btn">✕</button>
+      </div>
+      <div class="slider-row">
+        <div class="slider-label"><span>Zähigkeit (Viskosität)</span><span id="valViscosity">1.00x</span></div>
+        <input id="tuneViscosity" type="range" min="0.5" max="2.0" step="0.05" value="1.0" />
+      </div>
+      <div class="slider-row">
+        <div class="slider-label"><span>Konter-Zeitfenster (3-aus-3)</span><span id="valCounter">0.85s</span></div>
+        <input id="tuneCounter" type="range" min="0.45" max="1.40" step="0.05" value="0.85" />
+      </div>
+      <div class="slider-row">
+        <div class="slider-label"><span>Arm-Geschwindigkeit</span><span id="valArmSpeed">1.00x</span></div>
+        <input id="tuneArmSpeed" type="range" min="0.6" max="1.8" step="0.05" value="1.0" />
+      </div>
+      <div class="slider-row">
+        <div class="slider-label"><span>Ausdauer-Kosten</span><span id="valStamina">1.00x</span></div>
+        <input id="tuneStamina" type="range" min="0.5" max="1.8" step="0.05" value="1.0" />
+      </div>
+      <div class="slider-row">
+        <div class="slider-label"><span>Äußere Pads (Steuer-Art)</span></div>
+        <div class="diff-row" style="grid-template-columns:1fr 1fr;margin-bottom:4px;">
+          <button class="diff-btn active" data-pad-mode="absolute">1:1 Spiegelpad</button>
+          <button class="diff-btn" data-pad-mode="relative">Relativ-Touchpad</button>
+        </div>
+      </div>
+      <label class="toggle-row">
+        <span>Richtungs-Glühen bei Gefahr (rechts)</span>
+        <input id="tuneDangerGlow" type="checkbox" checked />
+      </label>
+      <div class="diff-row" style="margin-bottom:8px;">
+        <button class="diff-btn" data-diff="easy">Leicht</button>
+        <button class="diff-btn active" data-diff="normal">Mittel</button>
+        <button class="diff-btn" data-diff="hard">Hart</button>
+      </div>
+      <button id="tuningResetBtn" class="secondary-btn" style="margin-top:0;padding:7px;">Standardwerte</button>
+    </aside>
+
+    <!-- Portrait Orientation Guard Overlay -->
+    <div id="rotateOverlay" class="overlay hidden">
+      <div class="modal-card" style="max-width:340px;text-align:center;">
+        <div class="rotate-icon">📱↻</div>
+        <h2 class="modal-title">Bitte Handy drehen</h2>
+        <p class="modal-sub">Die Turnier-Demo ist fürs 16:9-Querformat gebaut (wie Street Fighter / Wild Rift).</p>
+        <button id="rotateOverrideBtn" class="secondary-btn">Trotzdem testen</button>
+      </div>
+    </div>
+
+    <!-- Start Menu Overlay -->
+    <div id="startOverlay" class="overlay">
+      <div class="modal-card">
+        <h1 class="modal-title">GRIP / PRESSURE · 16:9 TURNIER</h1>
+        <p class="modal-sub">🇩🇪 Normalo vs. 🇹🇷 Panzer · Action-Manga × Liquid Glass</p>
+
+        <div class="mode-grid">
+          <button class="mode-card" data-mode-card="level1">
+            <div class="mode-card-head">
+              <span>Ebene 1 – Clean</span>
+              <span class="pill-tag">0 Buttons</span>
+            </div>
+            <p>Pures 2-Daumen-Duell: Verfolgen, zähe Masse beidseitig, Atem-Kern &amp; Armwinkel. Flick/Doppeltip rechts = Slip-Boost.</p>
+          </button>
+
+          <button class="mode-card selected" data-mode-card="level2">
+            <div class="mode-card-head">
+              <span>Ebene 2 – Turnier</span>
+              <span class="pill-tag gold">3 + 3 Moves</span>
+            </div>
+            <p>Wegstoß (Cyan), Klebrig (Lila), Arm-Ruck (Gold) ↔ 3 passende Konter rechts. Falscher Konter = sofortiger Treffer!</p>
+          </button>
+        </div>
+
+        <div class="diff-row">
+          <button class="diff-btn" data-diff="easy">Leicht</button>
+          <button class="diff-btn active" data-diff="normal">Mittel</button>
+          <button class="diff-btn" data-diff="hard">Hart</button>
+        </div>
+
+        <p class="controls-note">
+          Desktop: <strong>WASD</strong> = Links · <strong>Maus</strong> = Rechts · <strong>1/2/3</strong> = Angriffe · <strong>J/K/L</strong> = Konter · <strong>Leertaste</strong> = Slip-Boost
+        </p>
+
+        <button id="startPlayBtn" class="primary-btn">MATCH STARTEN</button>
+      </div>
+    </div>
+
+    <!-- Match Result Overlay -->
+    <div id="resultOverlay" class="overlay hidden">
+      <div class="modal-card" style="max-width:400px;">
+        <h2 id="resultTitle" class="result-title win">SIEG!</h2>
+        <p id="resultSub" class="modal-sub"></p>
+        <div id="resultStats" class="result-stats"></div>
+        <button id="rematchBtn" class="primary-btn">NOCHMAL</button>
+        <button id="switchModeResultBtn" class="secondary-btn">Modus wechseln</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="./src/app16x9.js"></script>
+</body>
+</html>

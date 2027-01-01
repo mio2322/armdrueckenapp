@@ -1,0 +1,688 @@
+:root {
+  --bg: #070a12;
+  --text: #f8fafc;
+  --muted: #94a3b8;
+  --cyan: #38bdf8;
+  --purple: #c084fc;
+  --gold: #fbbf24;
+  --green: #22c55e;
+  --red: #ef4444;
+  --glass-border: rgba(255, 255, 255, 0.22);
+}
+
+* {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+html, body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100dvh;
+  overflow: hidden;
+  background: var(--bg);
+  color: var(--text);
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  touch-action: none;
+}
+
+.viewport-16x9 {
+  position: relative;
+  width: 100vw;
+  height: 100dvh;
+  overflow: hidden;
+  background: #070a12;
+}
+
+/* Layer 1: Clean 16:9 Action-Manga Tournament Background */
+.bg-scene {
+  position: absolute;
+  inset: 0;
+  background-image: url('./design/bg_turnier_clean_16x9.jpg');
+  background-size: cover;
+  background-position: center 42%;
+  background-repeat: no-repeat;
+  transition: filter 0.08s ease;
+  z-index: 1;
+}
+
+/* Dark vignette behind bottom strip for 100% red-dot contrast in center sight circles */
+.bg-scene::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(180deg, rgba(5, 8, 16, 0.52) 0%, rgba(5, 8, 16, 0) 24%, rgba(5, 8, 16, 0.16) 54%, rgba(4, 7, 14, 0.78) 100%);
+  pointer-events: none;
+}
+
+/* Impact Manga S/W Flash (~0.15s on heavy hits / counters) */
+.bg-scene.manga-flash {
+  filter: grayscale(0.95) contrast(1.9) brightness(1.18);
+}
+
+/* Layer 2: Interactive Liquid-Glass Canvas */
+#stageCanvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  z-index: 10;
+  touch-action: none;
+}
+
+/* Layer 3: Street-Fighter Top HUD */
+.sf-hud {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  padding: max(6px, env(safe-area-inset-top, 6px)) max(12px, env(safe-area-inset-right, 12px)) 0 max(12px, env(safe-area-inset-left, 12px));
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: start;
+  gap: clamp(8px, 1.8vw, 18px);
+  z-index: 20;
+  pointer-events: none;
+}
+
+.fighter-hud {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.fighter-hud.right {
+  flex-direction: row-reverse;
+}
+
+.portrait-frame {
+  position: relative;
+  width: clamp(44px, 6.2vw, 60px);
+  height: clamp(44px, 6.2vw, 60px);
+  border-radius: 10px;
+  border: 2px solid rgba(255, 255, 255, 0.72);
+  overflow: hidden;
+  background: #0f172a;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.65);
+  flex-shrink: 0;
+}
+
+.fighter-hud.left .portrait-frame {
+  border-color: #38bdf8;
+}
+.fighter-hud.right .portrait-frame {
+  border-color: #ef4444;
+}
+
+.portrait-frame img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.flag-chip {
+  position: absolute;
+  top: -1px;
+  left: -1px;
+  font-size: 13px;
+  line-height: 1;
+  background: rgba(5, 8, 16, 0.85);
+  padding: 2px 4px;
+  border-bottom-right-radius: 6px;
+}
+
+.fighter-hud.right .flag-chip {
+  left: auto;
+  right: -1px;
+  border-bottom-right-radius: 0;
+  border-bottom-left-radius: 6px;
+}
+
+.hud-bars {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.hud-name-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: clamp(11px, 1.4vw, 13px);
+  font-weight: 900;
+  letter-spacing: 0.05em;
+  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.9);
+}
+
+.fighter-hud.right .hud-name-row {
+  flex-direction: row-reverse;
+}
+
+.hud-role-tag {
+  font-size: 10px;
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.72);
+  text-transform: uppercase;
+}
+
+/* Slanted Street-Fighter Arcade Stamina Bars */
+.stamina-track {
+  position: relative;
+  height: clamp(12px, 1.9vh, 17px);
+  background: rgba(7, 11, 20, 0.82);
+  border: 2px solid rgba(255, 255, 255, 0.65);
+  overflow: hidden;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.55);
+}
+
+.fighter-hud.left .stamina-track {
+  transform: skewX(-18deg);
+  border-radius: 3px 6px 3px 3px;
+}
+.fighter-hud.right .stamina-track {
+  transform: skewX(18deg);
+  border-radius: 6px 3px 3px 3px;
+}
+
+.stamina-fill {
+  height: 100%;
+  width: 100%;
+  transition: width 0.06s linear, background 0.15s ease;
+}
+
+.fighter-hud.left .stamina-fill {
+  background: linear-gradient(90deg, #0ea5e9, #38bdf8, #34d399);
+  box-shadow: 0 0 12px rgba(56, 189, 248, 0.6);
+}
+
+.fighter-hud.left .stamina-fill.atem-glow {
+  background: linear-gradient(90deg, #10b981, #34d399, #a7f3d0);
+  box-shadow: 0 0 18px rgba(52, 211, 153, 0.9);
+}
+
+.fighter-hud.left .stamina-fill.exhausted {
+  background: linear-gradient(90deg, #ea580c, #f59e0b);
+  animation: flashWarn 0.3s infinite alternate;
+}
+
+.fighter-hud.right .stamina-fill {
+  margin-left: auto;
+  background: linear-gradient(270deg, #dc2626, #f97316, #fbbf24);
+  box-shadow: 0 0 12px rgba(239, 68, 68, 0.5);
+}
+
+@keyframes flashWarn {
+  from { opacity: 1; }
+  to { opacity: 0.45; }
+}
+
+/* Center Angle Gauge + Hand-Close-Up Manga Panel */
+.center-hud {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+}
+
+.angle-gauge-wrap {
+  position: relative;
+  width: clamp(118px, 17vw, 176px);
+  height: clamp(22px, 3.6vh, 30px);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+
+.angle-arc-svg {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.gauge-needle {
+  position: absolute;
+  bottom: -2px;
+  left: 50%;
+  width: 4px;
+  height: clamp(22px, 3.6vh, 30px);
+  background: linear-gradient(180deg, #ffffff 0%, #fbbf24 100%);
+  border-radius: 999px;
+  transform-origin: bottom center;
+  transform: translateX(-50%) rotate(0deg);
+  box-shadow: 0 0 10px rgba(255, 255, 255, 0.9);
+}
+
+.hand-box {
+  position: relative;
+  width: clamp(106px, 14vw, 152px);
+  height: clamp(74px, 15.5vh, 112px);
+  border: 2.5px solid #f8fafc;
+  border-radius: 6px;
+  overflow: hidden;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.75);
+  background: #1c1917;
+}
+
+.hand-box.qte-active {
+  border-color: #ef4444;
+  box-shadow: 0 0 22px rgba(239, 68, 68, 0.85);
+}
+
+#handCanvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.angle-badge {
+  position: absolute;
+  top: 2px;
+  right: 4px;
+  font-size: 10px;
+  font-weight: 900;
+  font-family: ui-monospace, monospace;
+  color: #fff;
+  background: rgba(9, 13, 22, 0.72);
+  padding: 1px 4px;
+  border-radius: 4px;
+}
+
+/* Compact Utility Corner Bar (tucked neatly under right stamina bar!) */
+.util-strip {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 5px;
+  margin-top: 2px;
+  pointer-events: auto;
+}
+
+.mode-pill-group {
+  display: inline-flex;
+  background: rgba(7, 11, 20, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: 999px;
+  padding: 2px;
+  gap: 2px;
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+
+.mode-pill {
+  border: none;
+  background: transparent;
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 800;
+  padding: 3px 7px;
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.mode-pill.active {
+  background: #38bdf8;
+  color: #03121e;
+}
+
+.mini-btn {
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: rgba(7, 11, 20, 0.72);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  color: #f8fafc;
+  height: 24px;
+  min-width: 24px;
+  padding: 0 5px;
+  border-radius: 7px;
+  font-size: 12px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.mini-btn.muted {
+  opacity: 0.42;
+}
+
+/* Layer 4: Wild-Rift Floating Liquid-Glass Arc Buttons (Ebene 2 only) */
+.arc-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 15;
+}
+
+.arc-btn {
+  position: absolute;
+  pointer-events: auto;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, 0.45);
+  background: radial-gradient(circle at 30% 28%, rgba(255, 255, 255, 0.28), rgba(10, 16, 28, 0.72));
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  color: #ffffff;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.55);
+  transition: transform 0.08s ease, opacity 0.12s ease, box-shadow 0.12s ease;
+  touch-action: manipulation;
+  padding: 0;
+}
+
+.arc-btn svg {
+  width: 54%;
+  height: 54%;
+  display: block;
+}
+
+.arc-key {
+  position: absolute;
+  bottom: -4px;
+  right: -2px;
+  font-size: 9px;
+  font-weight: 900;
+  background: rgba(5, 8, 16, 0.88);
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  border-radius: 4px;
+  padding: 0 3px;
+  line-height: 1.3;
+  color: #e2e8f0;
+}
+
+.arc-btn.cyan {
+  border-color: rgba(56, 189, 248, 0.88);
+  box-shadow: 0 0 16px rgba(56, 189, 248, 0.38), inset 0 1px 6px rgba(255, 255, 255, 0.3);
+  color: #38bdf8;
+}
+
+.arc-btn.purple {
+  border-color: rgba(192, 132, 252, 0.88);
+  box-shadow: 0 0 16px rgba(192, 132, 252, 0.38), inset 0 1px 6px rgba(255, 255, 255, 0.3);
+  color: #c084fc;
+}
+
+.arc-btn.gold {
+  border-color: rgba(251, 191, 36, 0.92);
+  box-shadow: 0 0 16px rgba(251, 191, 36, 0.42), inset 0 1px 6px rgba(255, 255, 255, 0.3);
+  color: #fbbf24;
+}
+
+.arc-btn:active,
+.arc-btn.fired {
+  transform: scale(0.90);
+  box-shadow: 0 0 24px currentColor;
+}
+
+.arc-btn.wrong {
+  border-color: #ef4444;
+  box-shadow: 0 0 24px #ef4444;
+  transform: scale(0.92);
+}
+
+.arc-btn.dimmed {
+  opacity: 0.42;
+}
+
+/* Live-Tuning Drawer */
+.tuning-drawer {
+  position: absolute;
+  top: 48px;
+  right: 12px;
+  width: min(370px, calc(100vw - 24px));
+  max-height: calc(100dvh - 58px);
+  overflow-y: auto;
+  background: rgba(9, 14, 26, 0.95);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: 14px;
+  padding: 10px 12px;
+  z-index: 40;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.72);
+}
+
+.tuning-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12.5px;
+  font-weight: 800;
+  margin-bottom: 6px;
+}
+
+.slider-row {
+  margin-bottom: 5px;
+}
+
+.slider-label {
+  display: flex;
+  justify-content: space-between;
+  font-size: 11px;
+  color: var(--muted);
+  margin-bottom: 1px;
+}
+
+.slider-label span:last-child {
+  color: var(--text);
+  font-family: ui-monospace, monospace;
+}
+
+.slider-row input[type="range"] {
+  width: 100%;
+  height: 16px;
+  accent-color: #38bdf8;
+}
+
+.toggle-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 11px;
+  color: var(--text);
+  margin: 5px 0 7px;
+  gap: 8px;
+}
+
+/* Overlays (Start, Result, Rotate) */
+.overlay {
+  position: absolute;
+  inset: 0;
+  background: rgba(4, 8, 16, 0.84);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 14px;
+  z-index: 50;
+}
+
+.modal-card {
+  width: 100%;
+  max-width: 560px;
+  max-height: 92dvh;
+  overflow-y: auto;
+  background: rgba(13, 20, 36, 0.92);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 20px;
+  padding: 16px 18px;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.72);
+}
+
+.modal-title {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 900;
+  text-align: center;
+  letter-spacing: 0.04em;
+}
+
+.modal-sub {
+  margin: 3px 0 12px;
+  font-size: 12px;
+  color: var(--muted);
+  text-align: center;
+}
+
+.mode-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+@media (max-width: 520px) {
+  .mode-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.mode-card {
+  text-align: left;
+  border: 1.5px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.04);
+  border-radius: 14px;
+  padding: 10px 12px;
+  color: var(--text);
+  cursor: pointer;
+}
+
+.mode-card.selected {
+  border-color: #38bdf8;
+  background: rgba(56, 189, 248, 0.13);
+  box-shadow: 0 0 18px rgba(56, 189, 248, 0.2);
+}
+
+.mode-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-bottom: 4px;
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.pill-tag {
+  font-size: 9.5px;
+  font-weight: 800;
+  text-transform: uppercase;
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: rgba(56, 189, 248, 0.2);
+  color: #bae6fd;
+}
+
+.pill-tag.gold {
+  background: rgba(251, 191, 36, 0.22);
+  color: #fde68a;
+}
+
+.mode-card p {
+  margin: 0;
+  font-size: 11.5px;
+  color: var(--muted);
+  line-height: 1.38;
+}
+
+.diff-row {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.diff-btn {
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--muted);
+  border-radius: 10px;
+  padding: 7px;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.diff-btn.active {
+  border-color: #38bdf8;
+  background: rgba(56, 189, 248, 0.18);
+  color: #ffffff;
+}
+
+.controls-note {
+  font-size: 11px;
+  color: var(--muted);
+  text-align: center;
+  margin: 0 0 12px;
+  line-height: 1.4;
+}
+
+.primary-btn {
+  width: 100%;
+  border: none;
+  border-radius: 13px;
+  padding: 12px;
+  font-size: 14px;
+  font-weight: 900;
+  letter-spacing: 0.03em;
+  background: linear-gradient(135deg, #38bdf8, #0284c7);
+  color: #041322;
+  cursor: pointer;
+  box-shadow: 0 8px 24px rgba(56, 189, 248, 0.35);
+}
+
+.secondary-btn {
+  width: 100%;
+  margin-top: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 12px;
+  padding: 10px;
+  font-size: 12.5px;
+  font-weight: 700;
+  background: rgba(255, 255, 255, 0.06);
+  color: #f8fafc;
+  cursor: pointer;
+}
+
+.result-title {
+  margin: 0 0 4px;
+  font-size: 22px;
+  font-weight: 900;
+  text-align: center;
+}
+.result-title.win { color: #22c55e; }
+.result-title.lose { color: #ef4444; }
+
+.result-stats {
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 11px;
+  padding: 9px;
+  font-size: 12px;
+  text-align: center;
+  margin-bottom: 12px;
+}
+
+.rotate-icon {
+  font-size: 42px;
+  text-align: center;
+  margin-bottom: 8px;
+}
+
+.hidden {
+  display: none !important;
+}

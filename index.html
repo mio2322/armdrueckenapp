@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>GRIP / PRESSURE – Two-Thumb Arm Wrestling (A/B Test)</title>
+  <link rel="stylesheet" href="./style.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Bar: Instant A/B Version Switcher -->
+    <header class="top-bar">
+      <div class="ab-switcher" role="tablist" aria-label="A/B Version wählen">
+        <button class="ab-btn active" data-version-switch="A">A · Bronko 3-Move</button>
+        <button class="ab-btn" data-version-switch="B">B · Pure Flow</button>
+      </div>
+      <div class="top-actions">
+        <button id="soundToggleBtn" class="icon-btn" title="Ton an/aus">🔊</button>
+        <button id="tuningToggleBtn" class="icon-btn" title="Live-Regler (Zähigkeit, Konter-Zeit)">⚙️</button>
+        <button id="menuBtn" class="icon-btn" title="Menü">☰</button>
+      </div>
+    </header>
+
+    <!-- Main Fullscreen Canvas Stage -->
+    <main class="stage-wrap">
+      <canvas id="gameCanvas"></canvas>
+    </main>
+
+    <!-- Version A Thumb Action Bar (automatically hidden in Version B!) -->
+    <section id="actionBarA" class="action-bar">
+      <div class="moves-group">
+        <button class="thumb-btn" data-move="shock">💥<span>Wegstoß</span></button>
+        <button class="thumb-btn" data-move="glue">🧲<span>Klebrig</span></button>
+        <button class="thumb-btn" data-move="snap">⚡<span>Ruck</span></button>
+      </div>
+      <button id="defActionBtn" class="thumb-btn boost">⚡ Aufhol-Boost</button>
+    </section>
+
+    <!-- Compact Control Hint -->
+    <footer id="hintBar" class="hint-bar">
+      Links bewegen &amp; Moves zünden · Rechts roten Punkt verfolgen
+    </footer>
+
+    <!-- Collapsible Live-Tuning Panel -->
+    <aside id="tuningDrawer" class="tuning-drawer hidden">
+      <div class="tuning-header">
+        <span>⚙️ Live-Tuning (Physik &amp; Gefühl)</span>
+        <button id="tuningCloseBtn" class="icon-btn" style="height:26px;min-width:26px;">✕</button>
+      </div>
+      <div class="slider-row">
+        <div class="slider-label"><span>Zähigkeit (Viskosität)</span><span id="valViscosity">1.00x</span></div>
+        <input id="tuneViscosity" type="range" min="0.5" max="2.0" step="0.05" value="1.0" />
+      </div>
+      <div class="slider-row">
+        <div class="slider-label"><span>Konter-Zeitfenster</span><span id="valCounter">0.72s</span></div>
+        <input id="tuneCounter" type="range" min="0.4" max="1.2" step="0.04" value="0.72" />
+      </div>
+      <div class="slider-row">
+        <div class="slider-label"><span>Arm-Geschwindigkeit</span><span id="valArmSpeed">1.00x</span></div>
+        <input id="tuneArmSpeed" type="range" min="0.6" max="1.8" step="0.05" value="1.0" />
+      </div>
+      <div class="slider-row">
+        <div class="slider-label"><span>Ausdauer-Verbrauch</span><span id="valStamina">1.00x</span></div>
+        <input id="tuneStamina" type="range" min="0.5" max="1.8" step="0.05" value="1.0" />
+      </div>
+      <div class="slider-row">
+        <div class="slider-label"><span>Daumen-Offset (Touch)</span><span id="valOffset">44px</span></div>
+        <input id="tuneOffset" type="range" min="0" max="70" step="2" value="44" />
+      </div>
+      <button id="tuningResetBtn" class="secondary-btn" style="margin-top:4px;padding:8px;">Zurücksetzen</button>
+    </aside>
+
+    <!-- Start / A-B Selection Menu -->
+    <div id="startOverlay" class="overlay">
+      <div class="modal-card">
+        <h1 class="brand-title">GRIP / PRESSURE</h1>
+        <p class="brand-sub">Two-Thumb Arm Wrestling · A/B-Test-Prototyp</p>
+
+        <div class="version-grid">
+          <button class="version-card selected" data-menu-version="A">
+            <div class="version-head">
+              <span class="version-name">Version A · Bronko’s 3-Move Taktik</span>
+              <span class="badge">Deine Vision</span>
+            </div>
+            <p class="version-desc">
+              Zähe Liquid-Glass-Blobs + 3 explizite Moves (Wegstoßen, Klebrig, Arm-Ruck) + Aufhol-Boost &amp; Konter-Button.
+            </p>
+          </button>
+
+          <button class="version-card" data-menu-version="B">
+            <div class="version-head">
+              <span class="version-name">Version B · Antigravity’s Pure Flow</span>
+              <span class="badge alt">Zero-Button</span>
+            </div>
+            <p class="version-desc">
+              Null Buttons im Match – beide Daumen bleiben auf dem Glas. Links schnell wischen = Druck-Stoß, Mitte = Atmen, rechts eng dran = Grip-Hitze &amp; Perfekt-Parry!
+            </p>
+          </button>
+        </div>
+
+        <div class="diff-row">
+          <button class="diff-btn" data-diff="easy">Leicht</button>
+          <button class="diff-btn active" data-diff="normal">Mittel</button>
+          <button class="diff-btn" data-diff="hard">Hart</button>
+        </div>
+
+        <button id="startPlayBtn" class="primary-btn">MATCH STARTEN</button>
+      </div>
+    </div>
+
+    <!-- Victory / Defeat Overlay -->
+    <div id="resultOverlay" class="overlay hidden">
+      <div class="modal-card">
+        <h2 id="resultTitle" class="result-title win">🏆 DU HAST GEWONNEN!</h2>
+        <p id="resultSub" class="result-meta"></p>
+        <div id="resultStats" class="result-stats"></div>
+        <button id="rematchBtn" class="primary-btn">NOCHMAL SPIELEN</button>
+        <button id="switchAbBtn" class="secondary-btn">Direkt mit anderer Version vergleichen</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="./src/app.js"></script>
+</body>
+</html>
