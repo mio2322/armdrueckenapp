@@ -10,12 +10,15 @@
   <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
   <link rel="apple-touch-icon" href="./design/portrait_normalo_de.jpg" />
   <title>GRIP / PRESSURE – 16:9 Turnier-Demo</title>
-  <link rel="stylesheet" href="./demo-16x9.css" />
+  <link rel="stylesheet" href="./demo-16x9.css?v=20270102b" />
 </head>
 <body>
   <div id="viewportRoot" class="viewport-16x9">
-    <!-- Layer 1: Clean 16:9 Action-Manga Tournament Background -->
+    <!-- Layer 1: Clean Action-Manga Tournament Background (16:9 Landscape / 9:16 Portrait Full-Bleed) -->
     <div id="bgScene" class="bg-scene"></div>
+
+    <!-- Layer 1b: Frosted Liquid-Glass Control Dock (Portrait Mode only) -->
+    <div id="portraitGlassDock" class="portrait-glass-dock"></div>
 
     <!-- Layer 2: Interactive Liquid-Glass Canvas + Manga Impact FX -->
     <canvas id="stageCanvas"></canvas>
@@ -288,6 +291,6 @@
     </div>
   </div>
 
-  <script type="module" src="./src/app16x9.js"></script>
+  <script type="module" src="./src/app16x9.js?v=20270102b"></script>
 </body>
 </html>

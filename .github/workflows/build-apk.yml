@@ -43,7 +43,7 @@ jobs:
           mkdir -p android-native/app/src/main/res/mipmap-xxxhdpi
           cp demo-16x9.html demo-16x9.css manifest.json favicon.svg android-native/app/src/main/assets/public/
           cp src/app16x9.js src/engine16x9.js src/renderer16x9.js src/sound16x9.js src/net16x9.js android-native/app/src/main/assets/public/src/
-          cp design/bg_turnier_clean_16x9.jpg design/portrait_normalo_de.jpg design/portrait_panzer_tr.jpg android-native/app/src/main/assets/public/design/
+          cp design/bg_turnier_clean_16x9.jpg design/bg_turnier_clean_9x16.jpg design/portrait_normalo_de.jpg design/portrait_panzer_tr.jpg android-native/app/src/main/assets/public/design/
           if command -v convert >/dev/null 2>&1; then
             convert design/portrait_normalo_de.jpg -resize 512x512 android-native/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png
           else

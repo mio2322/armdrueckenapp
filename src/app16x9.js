@@ -3,10 +3,10 @@ import {
   MODES_16X9,
   DIFFICULTIES_16X9,
   DEFAULT_TUNING_16X9
-} from './engine16x9.js';
-import { Renderer16x9 } from './renderer16x9.js';
-import { sound16x9 } from './sound16x9.js';
-import { NetClient16x9, generateRoomCode } from './net16x9.js';
+} from './engine16x9.js?v=20270102b';
+import { Renderer16x9 } from './renderer16x9.js?v=20270102b';
+import { sound16x9 } from './sound16x9.js?v=20270102b';
+import { NetClient16x9, generateRoomCode } from './net16x9.js?v=20270102b';
 
 const viewportEl = document.getElementById('viewportRoot');
 const stageCanvas = document.getElementById('stageCanvas');
@@ -322,15 +322,15 @@ function applyOrientationLayout() {
   viewportEl.classList.toggle('portrait-mode', usePortrait);
   viewportEl.classList.toggle('forced-portrait-frame', orientationPref === 'portrait' && window.innerWidth > 520);
 
-  const layout = renderer.resize(usePortrait ? 'portrait' : 'landscape');
-  if (usePortrait && layout.stageBottom > 0) {
-    const sb = `${Math.round(layout.stageBottom)}px`;
-    bgScene.style.height = sb;
-    viewportEl.style.setProperty('--stage-bottom', sb);
+  const hasArc = MODES_16X9[currentMode]?.hasArcButtons !== false;
+  const layout = renderer.resize(usePortrait ? 'portrait' : 'landscape', hasArc);
+  if (usePortrait && layout.deckTop > 0) {
+    const dt = `${Math.round(layout.deckTop)}px`;
+    viewportEl.style.setProperty('--deck-top', dt);
   } else {
-    bgScene.style.height = '';
-    viewportEl.style.removeProperty('--stage-bottom');
+    viewportEl.style.removeProperty('--deck-top');
   }
+  bgScene.style.height = '';
   positionArcButtons();
 }
 
@@ -358,6 +358,7 @@ function setMode(modeId, restartIfPlaying = false) {
   modeQuickBtns.forEach((b) => b.classList.toggle('active', b.dataset.modeQuick === currentMode));
   modeCards.forEach((c) => c.classList.toggle('selected', c.dataset.modeCard === currentMode));
   arcLayer.classList.toggle('hidden', !meta.hasArcButtons);
+  applyOrientationLayout();
 
   if (net.connected && net.role === 'p1') {
     net.send({ type: 'mode_change', mode: currentMode });

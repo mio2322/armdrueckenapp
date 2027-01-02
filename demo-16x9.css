@@ -46,16 +46,42 @@ html, body {
   box-shadow: 0 0 60px rgba(0, 0, 0, 0.85);
 }
 
-/* Portrait (9:16) Top Fight Stage overrides */
+/* Portrait (9:16) Full-Bleed Atmosphere + Translucent Frosted Liquid-Glass Control Dock */
 .viewport-16x9.portrait-mode .bg-scene {
-  bottom: auto;
-  height: 34dvh;
-  background-position: center 40%;
+  inset: 0;
+  height: 100%;
+  background-image: url('./design/bg_turnier_clean_9x16.jpg');
+  background-size: cover;
+  background-position: center 22%;
 }
 
 .viewport-16x9.portrait-mode .bg-scene::after {
   background:
-    linear-gradient(180deg, rgba(5, 8, 16, 0.56) 0%, rgba(5, 8, 16, 0) 30%, rgba(5, 8, 16, 0) 76%, rgba(7, 10, 18, 0.96) 100%);
+    linear-gradient(180deg, rgba(5, 8, 16, 0.48) 0%, rgba(5, 8, 16, 0) 22%, rgba(5, 8, 16, 0.08) 54%, rgba(5, 8, 16, 0.56) 100%);
+}
+
+/* Frosted Liquid-Glass Dock Panel behind the compact lower ~42% control zone */
+.portrait-glass-dock {
+  display: none;
+}
+
+.viewport-16x9.portrait-mode .portrait-glass-dock {
+  display: block;
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  bottom: max(4px, env(safe-area-inset-bottom, 4px));
+  top: var(--deck-top, 56dvh);
+  border-radius: 22px;
+  background: linear-gradient(180deg, rgba(16, 24, 42, 0.42) 0%, rgba(8, 13, 24, 0.58) 100%);
+  backdrop-filter: blur(11px) saturate(1.15);
+  -webkit-backdrop-filter: blur(11px) saturate(1.15);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  box-shadow:
+    0 -8px 28px rgba(0, 0, 0, 0.38),
+    inset 0 1px 0 rgba(255, 255, 255, 0.26);
+  z-index: 5;
+  pointer-events: none;
 }
 
 .viewport-16x9.portrait-mode .sf-hud {
@@ -101,8 +127,8 @@ html, body {
 
 .viewport-16x9.portrait-mode .util-strip {
   position: absolute;
-  top: calc(var(--stage-bottom, 34dvh) - 28px);
-  right: 8px;
+  top: calc(var(--deck-top, 56dvh) - 30px);
+  right: 10px;
   gap: 4px;
   margin-top: 0;
   z-index: 25;

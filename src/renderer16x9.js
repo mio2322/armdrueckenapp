@@ -1,4 +1,4 @@
-import { MOVES_16X9 } from './engine16x9.js';
+import { MOVES_16X9 } from './engine16x9.js?v=20270102b';
 
 function clamp(v, min, max) {
   return Math.max(min, Math.min(max, v));
@@ -28,8 +28,9 @@ export class Renderer16x9 {
     };
   }
 
-  resize(forceOrientation = 'auto') {
+  resize(forceOrientation = 'auto', hasArcButtons = true) {
     this.dpr = Math.min(window.devicePixelRatio || 1, 2);
+    this.hasArcButtons = hasArcButtons;
 
     const sRect = this.stageCanvas.getBoundingClientRect();
     this.width = Math.max(280, Math.floor(sRect.width));
@@ -58,34 +59,34 @@ export class Renderer16x9 {
     const h = this.height;
 
     if (this.isPortrait) {
-      // --- PORTRAIT (9:16) 3-ZONE STACK ---
-      // Zone 1 (Top ~34%): 100% unobstructed 16:9 Fight Stage
-      // Zone 2 (Middle): 2 large finger-free Sight Circles side-by-side
-      // Zone 3 (Bottom): 3+3 Buttons neatly arched above 2 comfortable Thumb Pads
-      const stageBottom = clamp(h * 0.34, 178, 295);
-      const deckH = h - stageBottom;
-      const bottomPad = clamp(h * 0.03, 14, 28);
-
-      const viewR = clamp(Math.min(w * 0.212, deckH * 0.19), 50, 92);
-      const padR = clamp(Math.min(w * 0.212, deckH * 0.185), 48, 88);
+      // --- PORTRAIT (9:16) COMPACT ~42% LIQUID-GLASS DECK (ZERO WASTED GAPS!) ---
+      // Built tightly from bottom up so upper ~56-58% is 100% free full-bleed fight atmosphere!
+      const bottomPad = clamp(h * 0.015, 10, 16);
+      const padR = clamp(Math.min(w * 0.168, h * 0.080), 46, 68);
+      const viewR = clamp(Math.min(w * 0.174, h * 0.083), 48, 70);
+      const btnSize = clamp(Math.round(Math.min(w * 0.102, h * 0.048)), 36, 43);
 
       const leftX = w * 0.265;
       const rightX = w * 0.735;
 
-      const viewCy = stageBottom + 22 + viewR;
       const padCy = h - bottomPad - padR;
+      const padTop = padCy - padR;
 
-      const btnSize = clamp(Math.round(Math.min(w * 0.115, deckH * 0.095)), 38, 48);
+      // Tight 10px gap above pads -> buttons -> tight 10px gap -> sight circles!
+      const btnBandGap = this.hasArcButtons ? (btnSize + 20) : 14;
+      const viewCy = padTop - btnBandGap - viewR;
+      const deckTop = Math.max(h * 0.44, viewCy - viewR - 22);
 
       this.layout = {
         isPortrait: true,
-        stageBottom,
+        stageBottom: deckTop,
+        deckTop,
         leftView: { cx: leftX, cy: viewCy, r: viewR },
         rightView: { cx: rightX, cy: viewCy, r: viewR },
         leftPad: { cx: leftX, cy: padCy, r: padR },
         rightPad: { cx: rightX, cy: padCy, r: padR },
         btnSize,
-        gapPx: 14
+        gapPx: 10
       };
       return;
     }
@@ -133,12 +134,12 @@ export class Renderer16x9 {
     const halfBtn = btnSize * 0.5 + 4;
 
     if (isPortrait) {
-      // Neatly arched row tucked right in the clean band between Sight Circles & Thumb Pads!
+      // Compact, tight arch nestled snugly right between Sight Circles & Thumb Pads!
       const viewBottom = leftView.cy + leftView.r;
       const padTop = leftPad.cy - leftPad.r;
       const midY = (viewBottom + padTop) * 0.5;
-      const dxSpread = clamp(btnSize * 1.12, 44, 58);
-      const archLift = clamp(btnSize * 0.18, 6, 10);
+      const dxSpread = clamp(btnSize * 1.12, 40, 49);
+      const archLift = clamp(btnSize * 0.10, 3, 5);
 
       const leftBtns = [
         { x: clamp(leftPad.cx - dxSpread, halfBtn, this.width / 2 - halfBtn), y: midY + archLift },
@@ -146,7 +147,6 @@ export class Renderer16x9 {
         { x: clamp(leftPad.cx + dxSpread, halfBtn, this.width / 2 - halfBtn), y: midY + archLift }
       ];
 
-      // Mirrored right side: Cyan (J) on outer-right, Purple (K) center, Gold (L) inner-left (or left-to-right matching 1-2-3!)
       const rightBtns = [
         { x: clamp(rightPad.cx - dxSpread, this.width / 2 + halfBtn, this.width - halfBtn), y: midY + archLift },
         { x: clamp(rightPad.cx, this.width / 2 + halfBtn, this.width - halfBtn), y: midY - archLift },
@@ -222,16 +222,7 @@ export class Renderer16x9 {
       ctx.translate((Math.random() - 0.5) * engine.shake, (Math.random() - 0.5) * engine.shake);
     }
 
-    // In Portrait: subtle sleek divider glow separating the 16:9 Fight Stage from the Control Deck
-    if (this.layout.isPortrait) {
-      const yLine = this.layout.stageBottom;
-      const divGrad = ctx.createLinearGradient(0, yLine, w, yLine);
-      divGrad.addColorStop(0, 'rgba(56, 189, 248, 0.15)');
-      divGrad.addColorStop(0.5, 'rgba(255, 255, 255, 0.35)');
-      divGrad.addColorStop(1, 'rgba(239, 68, 68, 0.15)');
-      ctx.fillStyle = divGrad;
-      ctx.fillRect(0, yLine - 1, w, 2);
-    }
+    // (Liquid-Glass dock panel is rendered as a crisp frosted CSS backdrop layer behind canvas!)
 
     // 1. Manga Speedlines on big impacts / finishes
     if (engine.speedlinesTimer > 0) {
