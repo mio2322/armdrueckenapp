@@ -1,4 +1,4 @@
-import { sound16x9 } from './sound16x9.js?v=20270102b';
+import { sound16x9 } from './sound16x9.js?v=20270102c';
 
 export const MODES_16X9 = {
   level1: {
@@ -95,8 +95,12 @@ export const DEFAULT_TUNING_16X9 = {
   armSpeed: 1.0,        // 0.6 .. 1.8
   staminaCost: 1.0,     // 0.5 .. 1.8
   padMode: 'absolute',  // 'absolute' (1:1 Spiegelpad) | 'relative' (Touchpad)
-  dangerRimGlow: true   // directional red panic rim glow on right view circle
+  dangerRimGlow: true,  // directional red panic rim glow on right view circle
+  kingsMoveEnabled: true // Schritt 2 Alpha-Toggle: Verteidigungs-Tasche ("King's Move")
 };
+
+// Fixed normalized location of the King's Move defensive pocket at the bottom rim of right view circle
+export const KINGS_POCKET = { x: 0, y: 0.58, r: 0.30 };
 
 function clamp(v, min, max) {
   return Math.max(min, Math.min(max, v));
@@ -205,6 +209,12 @@ export class Engine16x9 {
     this.aiInAtemKern = true;
     this.underdogActive = false;
     this.aiUnderdogActive = false;
+
+    // Schritt 2: King's Move defensive pocket state
+    this.kingsPocketAvailable = false; // true when arm <= -45° & stamina sufficient
+    this.kingsMoveActive = false;      // true while player holds defense blob inside pocket
+    this.aiKingsMoveActive = false;
+    this._wasKingsMoveActive = false;
 
     // Event queue sent from Host ('p1') -> Guest ('p2')
     this._guestEventQueue = [];
@@ -656,6 +666,8 @@ export class Engine16x9 {
       p2ex: r3(this.aiExhaustTimer),
       p2cd: r3(this.aiMoveCooldown),
       p2at: this.aiInAtemKern ? 1 : 0,
+      p2km: this.aiKingsMoveActive ? 1 : 0,
+      p2ka: (this.armAngle >= 45 && this.aiStamina > 0.08 && this.aiExhaustTimer <= 0) ? 1 : 0,
       p2in: this.p2IncomingMove ? { type: this.p2IncomingMove.type, t: r3(this.p2IncomingMove.timer), d: r3(this.p2IncomingMove.duration) } : null,
       p2out: this.incomingMove ? { type: this.incomingMove.type, t: r3(this.incomingMove.timer), d: r3(this.incomingMove.duration) } : null,
       hi: this.handImpactType,
@@ -697,6 +709,8 @@ export class Engine16x9 {
     this.playerExhaustTimer = snap.p2ex;
     this.playerMoveCooldown = snap.p2cd;
     this.inAtemKern = !!snap.p2at;
+    this.kingsMoveActive = !!snap.p2km;
+    this.kingsPocketAvailable = !!snap.p2ka;
     this.underdogActive = this.armAngle <= -52;
 
     this.incomingMove = snap.p2in ? { type: snap.p2in.type, timer: snap.p2in.t, duration: snap.p2in.d } : null;
@@ -946,7 +960,49 @@ export class Engine16x9 {
       this.aiStamina = clamp(this.aiStamina + 0.125 * dt, 0, 1);
     }
 
-    // 6. Tracking Difference -> Arm Angle + Haptics!
+    // 6. Schritt 2: Verteidigungs-Tasche ("King's Move") Check!
+    // When arm is near defeat (<= -45°), holding defense blob inside the bottom golden pocket
+    // locks the bone structure: brakes incoming arm loss by 72%, draining stamina while held!
+    const kmOn = !!tuning.kingsMoveEnabled;
+    this.kingsPocketAvailable = kmOn && this.armAngle <= -45 && this.playerExhaustTimer <= 0 && this.playerStamina > 0.06;
+    const distPocketP1 = Math.hypot(this.defPos.x - KINGS_POCKET.x, this.defPos.y - KINGS_POCKET.y);
+    this.kingsMoveActive = this.kingsPocketAvailable && distPocketP1 <= KINGS_POCKET.r;
+
+    if (this.kingsMoveActive) {
+      this.playerStamina = clamp(this.playerStamina - 0.21 * tuning.staminaCost * dt, 0, 1);
+      if (!this._wasKingsMoveActive) {
+        sound16x9.playBoost();
+        this._ripple('right', KINGS_POCKET.x, KINGS_POCKET.y, '#fbbf24');
+        this._callout("KING'S MOVE!", 'right', '#fbbf24');
+      }
+      // Golden lock sparks while anchoring in the pocket
+      if (Math.random() < 0.30) {
+        this.particles.push({
+          side: 'right',
+          x: this.defPos.x + (Math.random() - 0.5) * 0.14,
+          y: this.defPos.y + (Math.random() - 0.5) * 0.14,
+          vx: (Math.random() - 0.5) * 1.4,
+          vy: -0.8 - Math.random() * 1.0,
+          color: '#fbbf24',
+          size: 2.4,
+          life: 0.32,
+          maxLife: 0.32
+        });
+      }
+    }
+    this._wasKingsMoveActive = this.kingsMoveActive;
+
+    // Online P2 symmetrical King's Move pocket check
+    this.aiKingsMoveActive = false;
+    if (this.onlineRole === 'p1' && kmOn && this.armAngle >= 45 && this.aiExhaustTimer <= 0 && this.aiStamina > 0.06) {
+      const distPocketP2 = Math.hypot(this.aiDefPos.x - KINGS_POCKET.x, this.aiDefPos.y - KINGS_POCKET.y);
+      if (distPocketP2 <= KINGS_POCKET.r) {
+        this.aiKingsMoveActive = true;
+        this.aiStamina = clamp(this.aiStamina - 0.21 * tuning.staminaCost * dt, 0, 1);
+      }
+    }
+
+    // 7. Tracking Difference -> Arm Angle + Haptics!
     const dxErr = this.aiAtkPos.x - this.defPos.x;
     const dyErr = this.aiAtkPos.y - this.defPos.y;
     const myErr = Math.hypot(dxErr, dyErr);
@@ -958,13 +1014,21 @@ export class Engine16x9 {
     this.aiTrackQuality = clamp(1 - aiErr / 0.85, 0, 1);
 
     this.dangerAngle = Math.atan2(dyErr, dxErr);
-    this.dangerIntensity = clamp((myErr - 0.30) / 0.50, 0, 1);
+    this.dangerIntensity = this.kingsMoveActive ? 0.25 : clamp((myErr - 0.30) / 0.50, 0, 1);
 
-    sound16x9.updateDistanceTension(myErr, nowMs);
+    sound16x9.updateDistanceTension(this.kingsMoveActive ? 0.36 : myErr, nowMs);
 
     const myPenalty = myErr * myErr * 1.38 + myErr * 0.55;
     const aiPenalty = aiErr * aiErr * 1.38 + aiErr * 0.55;
-    const netPush = (aiPenalty - myPenalty) * 34 * tuning.armSpeed;
+    let netPush = (aiPenalty - myPenalty) * 34 * tuning.armSpeed;
+
+    // Apply King's Move bone-lock emergency brake (72% reduction of incoming negative push!)
+    if (this.kingsMoveActive && netPush < 0) {
+      netPush *= 0.28;
+    }
+    if (this.aiKingsMoveActive && netPush > 0) {
+      netPush *= 0.28;
+    }
 
     this.armVel += (netPush - this.armVel * 3.8) * dt;
     this.armAngle = clamp(this.armAngle + this.armVel * dt, -90, 90);

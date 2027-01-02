@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.content.Intent
 import android.graphics.Color
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.VibrationEffect
@@ -11,6 +12,7 @@ import android.os.Vibrator
 import android.os.VibratorManager
 import android.view.WindowManager
 import android.webkit.JavascriptInterface
+import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebSettings
@@ -24,8 +26,14 @@ import androidx.webkit.WebViewAssetLoader
 
 class MainActivity : AppCompatActivity() {
 
+    companion object {
+        private const val LIVE_URL = "https://mio2322.github.io/armdrueckenapp/demo-16x9.html"
+        private const val OFFLINE_URL = "https://appassets.androidplatform.net/assets/public/demo-16x9.html"
+    }
+
     private lateinit var webView: WebView
     private lateinit var hapticsBridge: AndroidHapticsBridge
+    private var fellBackToOffline = false
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -49,7 +57,8 @@ class MainActivity : AppCompatActivity() {
             javaScriptEnabled = true
             domStorageEnabled = true
             mediaPlaybackRequiresUserGesture = false
-            cacheMode = WebSettings.LOAD_DEFAULT
+            // Always fetch freshest GitHub Pages version on launch (auto-updates without new APK!)
+            cacheMode = WebSettings.LOAD_NO_CACHE
             useWideViewPort = true
             loadWithOverviewMode = true
             builtInZoomControls = false
@@ -63,11 +72,49 @@ class MainActivity : AppCompatActivity() {
                 view: WebView,
                 request: WebResourceRequest
             ): WebResourceResponse? {
-                return assetLoader.shouldInterceptRequest(request.url)
+                if (request.url.host == "appassets.androidplatform.net") {
+                    return assetLoader.shouldInterceptRequest(request.url)
+                }
+                return null
+            }
+
+            override fun shouldOverrideUrlLoading(
+                view: WebView,
+                request: WebResourceRequest
+            ): Boolean {
+                val host = request.url.host ?: return false
+                // Keep our own app URLs inside WebView; open external links (e.g. GitHub) in browser
+                if (host == "mio2322.github.io" || host == "appassets.androidplatform.net") {
+                    return false
+                }
+                try {
+                    startActivity(Intent(Intent.ACTION_VIEW, request.url))
+                } catch (_: Throwable) {}
+                return true
+            }
+
+            override fun onReceivedError(
+                view: WebView,
+                request: WebResourceRequest,
+                error: WebResourceError
+            ) {
+                super.onReceivedError(view, request, error)
+                // Automatic offline fallback if no internet connection on launch!
+                if (request.isForMainFrame && !fellBackToOffline && request.url.host == "mio2322.github.io") {
+                    fellBackToOffline = true
+                    view.loadUrl(OFFLINE_URL)
+                }
             }
         }
 
-        webView.loadUrl("https://appassets.androidplatform.net/assets/public/demo-16x9.html")
+        // Load live GitHub Pages URL (supports ?room= deep links if passed via Intent)
+        val deepLinkRoom = intent?.data?.getQueryParameter("room")
+        val targetUrl = if (!deepLinkRoom.isNullOrBlank()) {
+            "$LIVE_URL?room=${Uri.encode(deepLinkRoom)}"
+        } else {
+            LIVE_URL
+        }
+        webView.loadUrl(targetUrl)
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
@@ -126,6 +173,9 @@ class AndroidHapticsBridge(private val activity: AppCompatActivity) {
     fun isNative(): Boolean = true
 
     @JavascriptInterface
+    fun isLiveSync(): Boolean = true
+
+    @JavascriptInterface
     fun hasAmplitudeControl(): Boolean {
         return try {
             vibrator?.hasAmplitudeControl() == true
@@ -134,7 +184,6 @@ class AndroidHapticsBridge(private val activity: AppCompatActivity) {
         }
     }
 
-    // Crisp one-shot haptic impulse with exact amplitude (1..255)
     @JavascriptInterface
     fun pulse(durationMs: Int, amplitude: Int) {
         val vib = vibrator ?: return
@@ -151,7 +200,6 @@ class AndroidHapticsBridge(private val activity: AppCompatActivity) {
         } catch (_: Throwable) {}
     }
 
-    // Multi-segment waveform with exact per-segment amplitudes (CSV strings)
     @JavascriptInterface
     fun pattern(durationsCsv: String, amplitudesCsv: String) {
         val vib = vibrator ?: return
@@ -169,7 +217,6 @@ class AndroidHapticsBridge(private val activity: AppCompatActivity) {
         } catch (_: Throwable) {}
     }
 
-    // Smooth continuous distance-tension vibration (level: 0.0 = calm .. 1.0 = maximum pull!)
     @JavascriptInterface
     fun setTension(level: Float) {
         val vib = vibrator ?: return
@@ -187,17 +234,14 @@ class AndroidHapticsBridge(private val activity: AppCompatActivity) {
         val clamped = level.coerceIn(0f, 1f)
 
         if (vib.hasAmplitudeControl()) {
-            // Smooth continuous amplitude modulation updated every ~85ms!
             if (now - lastTensionMs < 80L) return
             lastTensionMs = now
             tensionActive = true
-            // Non-linear curve: gentle tactile hum at low tension, heavy muscle pull at high tension
             val amp = (24 + (clamped * clamped * 231)).toInt().coerceIn(24, 255)
             try {
                 vib.vibrate(VibrationEffect.createOneShot(115L, amp))
             } catch (_: Throwable) {}
         } else {
-            // Fallback for older motors without amplitude control: faster pulses as tension rises
             val interval = (380 - clamped * 260).toLong()
             if (now - lastTensionMs < interval) return
             lastTensionMs = now
@@ -217,7 +261,6 @@ class AndroidHapticsBridge(private val activity: AppCompatActivity) {
         } catch (_: Throwable) {}
     }
 
-    // Native Android Share Sheet so "Einladungslink teilen" opens WhatsApp directly from the APK!
     @JavascriptInterface
     fun shareInvite(title: String, text: String) {
         activity.runOnUiThread {

@@ -3,10 +3,10 @@ import {
   MODES_16X9,
   DIFFICULTIES_16X9,
   DEFAULT_TUNING_16X9
-} from './engine16x9.js?v=20270102b';
-import { Renderer16x9 } from './renderer16x9.js?v=20270102b';
-import { sound16x9 } from './sound16x9.js?v=20270102b';
-import { NetClient16x9, generateRoomCode } from './net16x9.js?v=20270102b';
+} from './engine16x9.js?v=20270102c';
+import { Renderer16x9 } from './renderer16x9.js?v=20270102c';
+import { sound16x9 } from './sound16x9.js?v=20270102c';
+import { NetClient16x9, generateRoomCode } from './net16x9.js?v=20270102c';
 
 const viewportEl = document.getElementById('viewportRoot');
 const stageCanvas = document.getElementById('stageCanvas');
@@ -78,6 +78,7 @@ const tuningDrawer = document.getElementById('tuningDrawer');
 const tuningCloseBtn = document.getElementById('tuningCloseBtn');
 const tuningResetBtn = document.getElementById('tuningResetBtn');
 const dangerGlowToggle = document.getElementById('tuneDangerGlow');
+const kingsMoveToggle = document.getElementById('tuneKingsMove');
 
 // App state
 let playTab = 'solo'; // 'solo' | 'online'
@@ -205,6 +206,9 @@ const net = new NetClient16x9({
           tuning.counterWindow = msg.tuning.counterWindow ?? tuning.counterWindow;
           tuning.armSpeed = msg.tuning.armSpeed ?? tuning.armSpeed;
           tuning.staminaCost = msg.tuning.staminaCost ?? tuning.staminaCost;
+          if (typeof msg.tuning.kingsMoveEnabled === 'boolean') {
+            tuning.kingsMoveEnabled = msg.tuning.kingsMoveEnabled;
+          }
           syncSliders();
         }
         beginMatchWithCountdown('p2');
@@ -235,7 +239,8 @@ function hostLaunchOnlineMatch() {
       viscosity: tuning.viscosity,
       counterWindow: tuning.counterWindow,
       armSpeed: tuning.armSpeed,
-      staminaCost: tuning.staminaCost
+      staminaCost: tuning.staminaCost,
+      kingsMoveEnabled: tuning.kingsMoveEnabled
     }
   });
   beginMatchWithCountdown('p1');
@@ -762,6 +767,7 @@ function syncSliders() {
     }
   }
   dangerGlowToggle.checked = tuning.dangerRimGlow;
+  if (kingsMoveToggle) kingsMoveToggle.checked = tuning.kingsMoveEnabled;
   setPadMode(tuning.padMode);
 }
 
@@ -777,6 +783,12 @@ for (const s of sliderSpecs) {
 dangerGlowToggle.addEventListener('change', () => {
   tuning.dangerRimGlow = dangerGlowToggle.checked;
 });
+
+if (kingsMoveToggle) {
+  kingsMoveToggle.addEventListener('change', () => {
+    tuning.kingsMoveEnabled = kingsMoveToggle.checked;
+  });
+}
 
 tuningResetBtn.addEventListener('click', () => {
   tuning = { ...DEFAULT_TUNING_16X9 };

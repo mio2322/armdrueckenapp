@@ -1,4 +1,4 @@
-import { MOVES_16X9 } from './engine16x9.js?v=20270102b';
+import { MOVES_16X9, KINGS_POCKET } from './engine16x9.js?v=20270102c';
 
 function clamp(v, min, max) {
   return Math.max(min, Math.min(max, v));
@@ -459,6 +459,32 @@ export class Renderer16x9 {
     const dx = cx + engine.defPos.x * r;
     const dy = cy + engine.defPos.y * r;
 
+    // Schritt 2: King's Move Defensive Pocket (appears at bottom of right Sight Circle when arm <= -45°!)
+    if (tuning.kingsMoveEnabled && engine.kingsPocketAvailable) {
+      const kx = cx + KINGS_POCKET.x * r;
+      const ky = cy + KINGS_POCKET.y * r;
+      const kr = KINGS_POCKET.r * r;
+      const pulse = 0.72 + Math.sin(t * 10) * 0.28;
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(kx, ky, kr, 0, Math.PI * 2);
+      ctx.fillStyle = engine.kingsMoveActive
+        ? 'rgba(251, 191, 36, 0.30)'
+        : `rgba(251, 191, 36, ${0.12 * pulse})`;
+      ctx.fill();
+      ctx.lineWidth = engine.kingsMoveActive ? 2.6 : 1.6;
+      ctx.setLineDash(engine.kingsMoveActive ? [] : [4, 3]);
+      ctx.strokeStyle = engine.kingsMoveActive ? '#fde047' : `rgba(251, 191, 36, ${0.85 * pulse})`;
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      ctx.font = '800 8px system-ui, sans-serif';
+      ctx.fillStyle = engine.kingsMoveActive ? '#fef08a' : 'rgba(253, 224, 71, 0.88)';
+      ctx.textAlign = 'center';
+      ctx.fillText(engine.kingsMoveActive ? 'LOCK!' : "KING'S", kx, ky + 3);
+      ctx.restore();
+    }
+
     const dist = Math.hypot(dx - rx, dy - ry);
     if (dist > r * 0.34) {
       ctx.beginPath();
@@ -503,7 +529,7 @@ export class Renderer16x9 {
     ctx.fill();
 
     const blobR = clamp(r * 0.27, 18, 29);
-    const mode = engine.playerBoostTimer > 0
+    const mode = (engine.playerBoostTimer > 0 || engine.kingsMoveActive)
       ? 'boost'
       : engine.playerGlueTimer > 0
         ? 'glue'
@@ -657,7 +683,12 @@ export class Renderer16x9 {
     let wristTwist = 0;
     let claspTight = 0;
 
-    if (engine.playerGlueTimer > 0 || engine.aiGlueTimer > 0 || engine.handImpactType === 'hook') {
+    if (engine.kingsMoveActive) {
+      gripLabel = "GRIP: KING'S MOVE";
+      gripAccent = '#fde047';
+      wristTwist = -0.22;
+      claspTight = 1;
+    } else if (engine.playerGlueTimer > 0 || engine.aiGlueTimer > 0 || engine.handImpactType === 'hook') {
       gripLabel = 'GRIP: HOOK';
       gripAccent = '#c084fc';
       wristTwist = 0.28;
