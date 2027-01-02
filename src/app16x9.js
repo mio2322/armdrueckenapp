@@ -3,10 +3,10 @@ import {
   MODES_16X9,
   DIFFICULTIES_16X9,
   DEFAULT_TUNING_16X9
-} from './engine16x9.js?v=20270102c';
-import { Renderer16x9 } from './renderer16x9.js?v=20270102c';
-import { sound16x9 } from './sound16x9.js?v=20270102c';
-import { NetClient16x9, generateRoomCode } from './net16x9.js?v=20270102c';
+} from './engine16x9.js?v=20270102d';
+import { Renderer16x9 } from './renderer16x9.js?v=20270102e';
+import { sound16x9 } from './sound16x9.js?v=20270102d';
+import { NetClient16x9, generateRoomCode } from './net16x9.js?v=20270102d';
 
 const viewportEl = document.getElementById('viewportRoot');
 const stageCanvas = document.getElementById('stageCanvas');
@@ -70,13 +70,19 @@ const diffBtns = document.querySelectorAll('[data-diff]');
 const padModeBtns = document.querySelectorAll('[data-pad-mode]');
 const orientBtns = document.querySelectorAll('[data-orient-mode]');
 
-const soundBtn = document.getElementById('soundBtn');
-const vibBtn = document.getElementById('vibBtn');
+const pauseBtn = document.getElementById('pauseBtn');
+const pauseOverlay = document.getElementById('pauseOverlay');
+const pauseSub = document.getElementById('pauseSub');
+const resumeBtn = document.getElementById('resumeBtn');
+const pauseRestartBtn = document.getElementById('pauseRestartBtn');
+const pauseMenuBtn = document.getElementById('pauseMenuBtn');
 const tuningBtn = document.getElementById('tuningBtn');
-const menuBtn = document.getElementById('menuBtn');
 const tuningDrawer = document.getElementById('tuningDrawer');
 const tuningCloseBtn = document.getElementById('tuningCloseBtn');
 const tuningResetBtn = document.getElementById('tuningResetBtn');
+const tuneSoundToggle = document.getElementById('tuneSound');
+const tuneVibToggle = document.getElementById('tuneVib');
+const vibLabel = document.getElementById('vibLabel');
 const dangerGlowToggle = document.getElementById('tuneDangerGlow');
 const kingsMoveToggle = document.getElementById('tuneKingsMove');
 
@@ -85,6 +91,7 @@ let playTab = 'solo'; // 'solo' | 'online'
 let currentMode = 'level2';
 let currentDifficulty = 'normal';
 let isPlaying = false;
+let isPaused = false;
 let isOnlineMatch = false;
 let orientationPref = 'auto'; // 'auto' | 'portrait' | 'landscape'
 let tuning = { ...DEFAULT_TUNING_16X9 };
@@ -264,6 +271,9 @@ function beginMatchWithCountdown(role) {
 
   startOverlay.classList.add('hidden');
   resultOverlay.classList.add('hidden');
+  pauseOverlay.classList.add('hidden');
+  tuningDrawer.classList.add('hidden');
+  isPaused = false;
   isPlaying = false;
   handleResize();
 
@@ -401,18 +411,44 @@ function startSoloMatch() {
   pointers.left.normY = 0;
   pointers.right.normX = 0;
   pointers.right.normY = 0;
+  isPaused = false;
   isPlaying = true;
   startOverlay.classList.add('hidden');
   resultOverlay.classList.add('hidden');
+  pauseOverlay.classList.add('hidden');
+  tuningDrawer.classList.add('hidden');
   handleResize();
 }
 
 function openMenu() {
   isPlaying = false;
+  isPaused = false;
   sound16x9.stopTension();
+  pauseOverlay.classList.add('hidden');
+  tuningDrawer.classList.add('hidden');
   countdownOverlay.classList.add('hidden');
   resultOverlay.classList.add('hidden');
   startOverlay.classList.remove('hidden');
+}
+
+function togglePause() {
+  if (!isPlaying && !isPaused) {
+    openMenu();
+    return;
+  }
+  if (isPaused) {
+    isPaused = false;
+    pauseOverlay.classList.add('hidden');
+  } else {
+    isPaused = true;
+    sound16x9.stopTension();
+    tuningDrawer.classList.add('hidden');
+    pauseSub.textContent = isOnlineMatch
+      ? 'Hinweis: Im Online-1v1 läuft das Match beim Gegner weiter!'
+      : 'Match pausiert';
+    pauseRestartBtn.classList.toggle('hidden', isOnlineMatch);
+    pauseOverlay.classList.remove('hidden');
+  }
 }
 
 function showResult() {
@@ -709,7 +745,14 @@ diffBtns.forEach((btn) => btn.addEventListener('click', () => setDifficulty(btn.
 padModeBtns.forEach((btn) => btn.addEventListener('click', () => setPadMode(btn.dataset.padMode)));
 
 startPlayBtn.addEventListener('click', startSoloMatch);
-menuBtn.addEventListener('click', openMenu);
+pauseBtn.addEventListener('click', togglePause);
+resumeBtn.addEventListener('click', togglePause);
+pauseRestartBtn.addEventListener('click', () => {
+  isPaused = false;
+  pauseOverlay.classList.add('hidden');
+  startSoloMatch();
+});
+pauseMenuBtn.addEventListener('click', openMenu);
 
 rematchBtn.addEventListener('click', () => {
   if (!isOnlineMatch) {
@@ -737,18 +780,30 @@ switchModeResultBtn.addEventListener('click', () => {
   }
 });
 
-soundBtn.addEventListener('click', () => {
-  sound16x9.setSoundEnabled(!sound16x9.soundEnabled);
-  soundBtn.textContent = sound16x9.soundEnabled ? '🔊' : '🔇';
+tuneSoundToggle.addEventListener('change', () => {
+  sound16x9.setSoundEnabled(tuneSoundToggle.checked);
 });
 
-vibBtn.addEventListener('click', () => {
-  sound16x9.setVibrateEnabled(!sound16x9.vibrateEnabled);
-  vibBtn.classList.toggle('muted', !sound16x9.vibrateEnabled);
+tuneVibToggle.addEventListener('change', () => {
+  sound16x9.setVibrateEnabled(tuneVibToggle.checked);
 });
 
-tuningBtn.addEventListener('click', () => tuningDrawer.classList.toggle('hidden'));
-tuningCloseBtn.addEventListener('click', () => tuningDrawer.classList.add('hidden'));
+tuningBtn.addEventListener('click', () => {
+  const willOpen = tuningDrawer.classList.contains('hidden');
+  tuningDrawer.classList.toggle('hidden');
+  if (willOpen && isPlaying && !isOnlineMatch) {
+    isPaused = true;
+    sound16x9.stopTension();
+  } else if (!willOpen && isPaused && pauseOverlay.classList.contains('hidden')) {
+    isPaused = false;
+  }
+});
+tuningCloseBtn.addEventListener('click', () => {
+  tuningDrawer.classList.add('hidden');
+  if (isPaused && pauseOverlay.classList.contains('hidden')) {
+    isPaused = false;
+  }
+});
 
 const sliderSpecs = [
   { id: 'tuneViscosity', key: 'viscosity', out: 'valViscosity', fmt: (v) => `${v.toFixed(2)}x` },
@@ -828,7 +883,7 @@ function tick(now) {
   const dt = Math.min(0.05, (now - lastNow) / 1000);
   lastNow = now;
 
-  if (isPlaying) {
+  if (isPlaying && (!isPaused || isOnlineMatch)) {
     // Desktop WASD movement
     const kbSpeed = 2.4;
     let dx = 0;
@@ -904,10 +959,11 @@ function tick(now) {
 // Init + Auto-Join if ?room=XXXX is in the URL!
 const apkDownloadLink = document.getElementById('apkDownloadLink');
 if (sound16x9.isNativeAndroid()) {
-  vibBtn.classList.add('native-haptics');
-  vibBtn.title = sound16x9.hasSmoothAmplitude()
-    ? 'Native stufenlose Android-Haptik aktiv'
-    : 'Native Android-Haptik aktiv';
+  if (vibLabel) {
+    vibLabel.textContent = sound16x9.hasSmoothAmplitude()
+      ? 'Haptik (Nativ ⚡)'
+      : 'Haptik (Nativ)';
+  }
   if (apkDownloadLink) apkDownloadLink.classList.add('hidden');
 }
 syncSliders();

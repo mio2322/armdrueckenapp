@@ -1,4 +1,4 @@
-import { MOVES_16X9, KINGS_POCKET } from './engine16x9.js?v=20270102c';
+import { MOVES_16X9, KINGS_POCKET } from './engine16x9.js?v=20270102d';
 
 function clamp(v, min, max) {
   return Math.max(min, Math.min(max, v));
@@ -59,12 +59,13 @@ export class Renderer16x9 {
     const h = this.height;
 
     if (this.isPortrait) {
-      // --- PORTRAIT (9:16) COMPACT ~42% LIQUID-GLASS DECK (ZERO WASTED GAPS!) ---
-      // Built tightly from bottom up so upper ~56-58% is 100% free full-bleed fight atmosphere!
-      const bottomPad = clamp(h * 0.015, 10, 16);
-      const padR = clamp(Math.min(w * 0.168, h * 0.080), 46, 68);
-      const viewR = clamp(Math.min(w * 0.174, h * 0.083), 48, 70);
-      const btnSize = clamp(Math.round(Math.min(w * 0.102, h * 0.048)), 36, 43);
+      // --- PORTRAIT (9:16) COMPACT ~42% LIQUID-GLASS DOCK ---
+      // Sight Circles & slightly BIGGER Thumb Pads stacked tightly directly on top of each other!
+      // 3+3 translucent buttons float gently right ABOVE the Sight Circles!
+      const bottomPad = clamp(h * 0.014, 10, 16);
+      const padR = clamp(Math.min(w * 0.186, h * 0.088), 52, 74);   // slightly bigger & comfier bottom pads (~146px)
+      const viewR = clamp(Math.min(w * 0.172, h * 0.082), 48, 68);  // crisp finger-free sight circles (~134px)
+      const btnSize = clamp(Math.round(Math.min(w * 0.104, h * 0.049)), 37, 43);
 
       const leftX = w * 0.265;
       const rightX = w * 0.735;
@@ -72,10 +73,9 @@ export class Renderer16x9 {
       const padCy = h - bottomPad - padR;
       const padTop = padCy - padR;
 
-      // Tight 10px gap above pads -> buttons -> tight 10px gap -> sight circles!
-      const btnBandGap = this.hasArcButtons ? (btnSize + 20) : 14;
-      const viewCy = padTop - btnBandGap - viewR;
-      const deckTop = Math.max(h * 0.44, viewCy - viewR - 22);
+      // Sight circles sit tightly directly above Thumb Pads (only 12px clean gap!)
+      const viewCy = padTop - 12 - viewR;
+      const deckTop = Math.max(h * 0.50, viewCy - viewR - 22);
 
       this.layout = {
         isPortrait: true,
@@ -130,27 +130,25 @@ export class Renderer16x9 {
 
   // Exact pixel positions for the 3+3 mirrored buttons (both Portrait & Landscape!)
   getArcButtonPositions() {
-    const { isPortrait, leftPad, rightPad, leftView, btnSize, gapPx } = this.layout;
+    const { isPortrait, leftPad, rightPad, leftView, rightView, btnSize, gapPx } = this.layout;
     const halfBtn = btnSize * 0.5 + 4;
 
     if (isPortrait) {
-      // Compact, tight arch nestled snugly right between Sight Circles & Thumb Pads!
-      const viewBottom = leftView.cy + leftView.r;
-      const padTop = leftPad.cy - leftPad.r;
-      const midY = (viewBottom + padTop) * 0.5;
-      const dxSpread = clamp(btnSize * 1.12, 40, 49);
-      const archLift = clamp(btnSize * 0.10, 3, 5);
+      // Semi-transparent 3+3 buttons floating softly RIGHT ABOVE the Sight Circles!
+      const btnY = leftView.cy - leftView.r - 22 - btnSize * 0.5;
+      const dxSpread = clamp(btnSize * 1.15, 42, 52);
+      const archLift = clamp(btnSize * 0.12, 4, 6);
 
       const leftBtns = [
-        { x: clamp(leftPad.cx - dxSpread, halfBtn, this.width / 2 - halfBtn), y: midY + archLift },
-        { x: clamp(leftPad.cx, halfBtn, this.width / 2 - halfBtn), y: midY - archLift },
-        { x: clamp(leftPad.cx + dxSpread, halfBtn, this.width / 2 - halfBtn), y: midY + archLift }
+        { x: clamp(leftView.cx - dxSpread, halfBtn, this.width / 2 - halfBtn), y: btnY + archLift },
+        { x: clamp(leftView.cx, halfBtn, this.width / 2 - halfBtn), y: btnY - archLift },
+        { x: clamp(leftView.cx + dxSpread, halfBtn, this.width / 2 - halfBtn), y: btnY + archLift }
       ];
 
       const rightBtns = [
-        { x: clamp(rightPad.cx - dxSpread, this.width / 2 + halfBtn, this.width - halfBtn), y: midY + archLift },
-        { x: clamp(rightPad.cx, this.width / 2 + halfBtn, this.width - halfBtn), y: midY - archLift },
-        { x: clamp(rightPad.cx + dxSpread, this.width / 2 + halfBtn, this.width - halfBtn), y: midY + archLift }
+        { x: clamp(rightView.cx - dxSpread, this.width / 2 + halfBtn, this.width - halfBtn), y: btnY + archLift },
+        { x: clamp(rightView.cx, this.width / 2 + halfBtn, this.width - halfBtn), y: btnY - archLift },
+        { x: clamp(rightView.cx + dxSpread, this.width / 2 + halfBtn, this.width - halfBtn), y: btnY + archLift }
       ];
 
       return { leftBtns, rightBtns, btnSize };

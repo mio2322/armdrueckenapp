@@ -125,25 +125,25 @@ html, body {
   border-width: 2px;
 }
 
-.viewport-16x9.portrait-mode .util-strip {
-  position: absolute;
-  top: calc(var(--deck-top, 56dvh) - 30px);
-  right: 10px;
-  gap: 4px;
-  margin-top: 0;
-  z-index: 25;
+.viewport-16x9.portrait-mode .hud-corner-row {
+  margin-top: 3px;
 }
 
-.viewport-16x9.portrait-mode .mini-btn {
-  height: 22px;
-  min-width: 22px;
-  font-size: 11px;
-  padding: 0 4px;
+/* Semi-transparent floating 3+3 buttons in Portrait so fight artwork shines through! */
+.viewport-16x9.portrait-mode .arc-btn {
+  opacity: 0.66;
+  background: radial-gradient(circle at 30% 28%, rgba(255, 255, 255, 0.22), rgba(10, 16, 28, 0.48));
+  backdrop-filter: blur(7px);
+  -webkit-backdrop-filter: blur(7px);
 }
 
-.viewport-16x9.portrait-mode .mode-pill {
-  font-size: 9.5px;
-  padding: 2px 6px;
+.viewport-16x9.portrait-mode .arc-btn:active,
+.viewport-16x9.portrait-mode .arc-btn.fired {
+  opacity: 1;
+}
+
+.viewport-16x9.portrait-mode .arc-btn.dimmed {
+  opacity: 0.28;
 }
 
 /* Layer 1: Clean 16:9 Action-Manga Tournament Background */
@@ -406,53 +406,59 @@ html, body {
   border-radius: 4px;
 }
 
-/* Compact Utility Corner Bar (tucked neatly under right stamina bar!) */
-.util-strip {
+/* Clean 2-Button Match Controls (only Pause left & Settings right under stamina bars!) */
+.hud-corner-row {
   display: flex;
   align-items: center;
-  justify-content: flex-end;
-  gap: 5px;
-  margin-top: 2px;
+  gap: 6px;
+  margin-top: 4px;
   pointer-events: auto;
 }
 
-.mode-pill-group {
-  display: inline-flex;
-  background: rgba(7, 11, 20, 0.72);
-  border: 1px solid rgba(255, 255, 255, 0.22);
-  border-radius: 999px;
-  padding: 2px;
-  gap: 2px;
+.hud-corner-row.left {
+  justify-content: flex-start;
+}
+
+.hud-corner-row.right {
+  justify-content: flex-end;
+}
+
+.hud-clean-btn {
+  width: 30px;
+  height: 30px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  background: rgba(8, 13, 24, 0.56);
   backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
-}
-
-.mode-pill {
-  border: none;
-  background: transparent;
-  color: var(--muted);
-  font-size: 10px;
-  font-weight: 800;
-  padding: 3px 7px;
-  border-radius: 999px;
+  color: rgba(248, 250, 252, 0.90);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   cursor: pointer;
+  padding: 0;
+  transition: transform 0.1s ease, background 0.15s ease;
 }
 
-.mode-pill.active {
-  background: #38bdf8;
-  color: #03121e;
+.hud-clean-btn svg {
+  width: 16px;
+  height: 16px;
+  display: block;
+}
+
+.hud-clean-btn:active {
+  transform: scale(0.92);
+  background: rgba(56, 189, 248, 0.26);
 }
 
 .mini-btn {
   border: 1px solid rgba(255, 255, 255, 0.22);
   background: rgba(7, 11, 20, 0.72);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
   color: #f8fafc;
-  height: 24px;
-  min-width: 24px;
-  padding: 0 5px;
-  border-radius: 7px;
+  height: 26px;
+  min-width: 26px;
+  padding: 0 6px;
+  border-radius: 8px;
   font-size: 12px;
   cursor: pointer;
   display: inline-flex;
@@ -460,13 +466,15 @@ html, body {
   justify-content: center;
 }
 
-.mini-btn.muted {
-  opacity: 0.42;
-}
-
-.mini-btn.native-haptics {
-  border-color: rgba(52, 211, 153, 0.78);
-  box-shadow: 0 0 10px rgba(52, 211, 153, 0.35);
+.toggle-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-bottom: 6px;
+  padding: 5px 8px;
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.10);
 }
 
 /* Layer 4: Wild-Rift Floating Liquid-Glass Arc Buttons (Ebene 2 only) */

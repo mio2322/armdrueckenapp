@@ -10,7 +10,7 @@
   <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
   <link rel="apple-touch-icon" href="./design/portrait_normalo_de.jpg" />
   <title>GRIP / PRESSURE – 16:9 Turnier-Demo</title>
-  <link rel="stylesheet" href="./demo-16x9.css?v=20270102c" />
+  <link rel="stylesheet" href="./demo-16x9.css?v=20270102d" />
 </head>
 <body>
   <div id="viewportRoot" class="viewport-16x9">
@@ -38,6 +38,11 @@
           </div>
           <div class="stamina-track">
             <div id="playerStaminaFill" class="stamina-fill"></div>
+          </div>
+          <div class="hud-corner-row left">
+            <button id="pauseBtn" class="hud-clean-btn" title="Pause / Menü" aria-label="Pause">
+              <svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="5" width="4" height="14" rx="1.2"/><rect x="14" y="5" width="4" height="14" rx="1.2"/></svg>
+            </button>
           </div>
         </div>
       </div>
@@ -79,16 +84,14 @@
           <div class="stamina-track">
             <div id="aiStaminaFill" class="stamina-fill"></div>
           </div>
-          <div class="util-strip">
+          <div class="hud-corner-row right">
             <span id="pingBadge" class="ping-badge hidden">-- ms</span>
-            <div class="mode-pill-group">
-              <button class="mode-pill" data-mode-quick="level1" title="Ebene 1 – Clean">E1</button>
-              <button class="mode-pill active" data-mode-quick="level2" title="Ebene 2 – Turnier 3+3">E2</button>
-            </div>
-            <button id="soundBtn" class="mini-btn" title="Ton an/aus">🔊</button>
-            <button id="vibBtn" class="mini-btn" title="Android-Vibration an/aus">📳</button>
-            <button id="tuningBtn" class="mini-btn" title="Live-Tuning">⚙️</button>
-            <button id="menuBtn" class="mini-btn" title="Menü">☰</button>
+            <button id="tuningBtn" class="hud-clean-btn" title="Einstellungen &amp; Test-Optionen" aria-label="Einstellungen">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="12" r="3.2"/>
+                <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/>
+              </svg>
+            </button>
           </div>
         </div>
       </div>
@@ -150,11 +153,28 @@
       </button>
     </div>
 
-    <!-- Collapsible Live-Tuning Drawer -->
+    <!-- Collapsible Settings & Live-Tuning Drawer (all controls clearly labeled!) -->
     <aside id="tuningDrawer" class="tuning-drawer hidden">
       <div class="tuning-head">
-        <span>⚙️ Live-Tuning (16:9 Demo)</span>
+        <span>⚙️ Einstellungen &amp; Test-Optionen</span>
         <button id="tuningCloseBtn" class="mini-btn">✕</button>
+      </div>
+      <div class="slider-row">
+        <div class="slider-label"><span>Spiel-Modus</span></div>
+        <div class="diff-row" style="grid-template-columns:1fr 1fr;margin-bottom:5px;">
+          <button class="diff-btn" data-mode-quick="level1">Ebene 1 (Clean)</button>
+          <button class="diff-btn active" data-mode-quick="level2">Ebene 2 (3+3)</button>
+        </div>
+      </div>
+      <div class="toggle-grid">
+        <label class="toggle-row" style="margin:2px 0;">
+          <span>Ton</span>
+          <input id="tuneSound" type="checkbox" checked />
+        </label>
+        <label class="toggle-row" style="margin:2px 0;">
+          <span id="vibLabel">Haptik / Vibration</span>
+          <input id="tuneVib" type="checkbox" checked />
+        </label>
       </div>
       <div class="slider-row">
         <div class="slider-label"><span>Zähigkeit (Viskosität)</span><span id="valViscosity">1.00x</span></div>
@@ -202,6 +222,17 @@
       </div>
       <button id="tuningResetBtn" class="secondary-btn" style="margin-top:0;padding:7px;">Standardwerte</button>
     </aside>
+
+    <!-- Pause Overlay (Solo freezes cleanly; Online keeps match visible/clear) -->
+    <div id="pauseOverlay" class="overlay hidden">
+      <div class="modal-card" style="max-width:340px;text-align:center;">
+        <h2 class="modal-title">PAUSE</h2>
+        <p id="pauseSub" class="modal-sub">Match pausiert</p>
+        <button id="resumeBtn" class="primary-btn">▶ WEITERSPIELEN</button>
+        <button id="pauseRestartBtn" class="secondary-btn">🔄 Match neu starten</button>
+        <button id="pauseMenuBtn" class="secondary-btn">🏠 Hauptmenü / 1v1-Lobby</button>
+      </div>
+    </div>
 
     <!-- Online Countdown Overlay -->
     <div id="countdownOverlay" class="countdown-overlay hidden">
@@ -295,6 +326,6 @@
     </div>
   </div>
 
-  <script type="module" src="./src/app16x9.js?v=20270102c"></script>
+  <script type="module" src="./src/app16x9.js?v=20270102e"></script>
 </body>
 </html>
