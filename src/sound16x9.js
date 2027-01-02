@@ -1,5 +1,6 @@
-// Sound & Android Haptics Engine for 16:9 Demo
-// Separate from existing src/sound.js so the A/B prototype remains untouched.
+// Sound & Haptics Engine for 16:9 Demo + Native Android APK (VibrationEffect)
+// Automatically uses window.AndroidHaptics (continuous hardware amplitude) inside the Android APK,
+// and gracefully falls back to browser navigator.vibrate on mobile Chrome.
 
 class SoundHaptics16x9 {
   constructor() {
@@ -7,6 +8,20 @@ class SoundHaptics16x9 {
     this.soundEnabled = true;
     this.vibrateEnabled = true;
     this._lastTensionPulseMs = 0;
+    this._impactHoldUntilMs = 0;
+  }
+
+  isNativeAndroid() {
+    return !!(typeof window !== 'undefined' && window.AndroidHaptics && window.AndroidHaptics.isNative);
+  }
+
+  hasSmoothAmplitude() {
+    if (!this.isNativeAndroid()) return false;
+    try {
+      return !!window.AndroidHaptics.hasAmplitudeControl();
+    } catch (_) {
+      return false;
+    }
   }
 
   unlock() {
@@ -29,36 +44,76 @@ class SoundHaptics16x9 {
   setVibrateEnabled(flag) {
     this.vibrateEnabled = !!flag;
     if (!this.vibrateEnabled) {
-      this._rawVibrate(0);
+      this.stopTension();
     }
   }
 
-  _rawVibrate(pattern) {
+  stopTension() {
+    if (this.isNativeAndroid()) {
+      try { window.AndroidHaptics.cancel(); } catch (_) {}
+      return;
+    }
+    this._browserVibrate(0);
+  }
+
+  _browserVibrate(pattern) {
     if (!this.vibrateEnabled) return;
     if (navigator.userActivation && !navigator.userActivation.hasBeenActive) return;
     try {
       if (navigator && typeof navigator.vibrate === 'function') {
         navigator.vibrate(pattern);
       }
-    } catch (_) {
-      // Silently ignored on iOS Safari / desktop browsers
+    } catch (_) {}
+  }
+
+  _nativePulse(durationMs, amplitude) {
+    if (!this.vibrateEnabled) return;
+    this._impactHoldUntilMs = performance.now() + durationMs + 55;
+    if (this.isNativeAndroid()) {
+      try { window.AndroidHaptics.pulse(durationMs, amplitude); } catch (_) {}
+    } else {
+      this._browserVibrate(durationMs);
     }
   }
 
-  // Distance tension haptic pulse (throttled cleanly for Android Chrome!)
-  // errNormalized: 0 (right on dot) .. 1+ (far behind)
+  _nativePattern(durations, amplitudes) {
+    if (!this.vibrateEnabled) return;
+    const total = durations.reduce((a, b) => a + b, 0);
+    this._impactHoldUntilMs = performance.now() + total + 65;
+    if (this.isNativeAndroid()) {
+      try {
+        window.AndroidHaptics.pattern(durations.join(','), amplitudes.join(','));
+      } catch (_) {}
+    } else {
+      this._browserVibrate(durations);
+    }
+  }
+
+  // Distance tension haptic feedback:
+  // - Inside Native APK: TRUE smooth continuous amplitude modulation (0.0 .. 1.0)!
+  // - Inside Mobile Browser: cleanly throttled discrete pulses
   updateDistanceTension(errNormalized, nowMs) {
     if (!this.vibrateEnabled) return;
-    if (errNormalized < 0.24) return; // Close to red dot = calm
+    if (nowMs < this._impactHoldUntilMs) return;
 
+    if (this.isNativeAndroid()) {
+      if (errNormalized < 0.22) {
+        try { window.AndroidHaptics.setTension(0); } catch (_) {}
+        return;
+      }
+      const level = Math.min(1, (errNormalized - 0.22) / 0.54);
+      try { window.AndroidHaptics.setTension(level); } catch (_) {}
+      return;
+    }
+
+    // Browser fallback (throttled for Android Chrome)
+    if (errNormalized < 0.24) return;
     const intensity = Math.min(1, (errNormalized - 0.24) / 0.56);
-    // Interval gets faster as gap grows: 460ms down to 145ms
     const intervalMs = 460 - intensity * 315;
     if (nowMs - this._lastTensionPulseMs >= intervalMs) {
       this._lastTensionPulseMs = nowMs;
-      // Duration scales smoothly from 14ms to 34ms
       const pulseMs = Math.round(14 + intensity * 20);
-      this._rawVibrate(pulseMs);
+      this._browserVibrate(pulseMs);
     }
   }
 
@@ -86,57 +141,60 @@ class SoundHaptics16x9 {
     osc.stop(now + duration + 0.025);
   }
 
-  // Own move launch / own hit: short sharp 45ms impulse
+  // Own move launch / own hit: crisp 45ms tactile snap
   playMoveLaunch() {
     this._playTone({ freqStart: 210, freqEnd: 560, duration: 0.16, type: 'triangle', gain: 0.14 });
-    this._rawVibrate(45);
+    this._nativePulse(45, 185);
   }
 
   playOwnMoveHit() {
     this._playTone({ freqStart: 320, freqEnd: 780, duration: 0.18, type: 'triangle', gain: 0.17 });
     this._playTone({ freqStart: 120, freqEnd: 58, duration: 0.18, type: 'sine', gain: 0.16 });
-    this._rawVibrate(45);
+    this._nativePulse(50, 225);
   }
 
   playGlue() {
     this._playTone({ freqStart: 280, freqEnd: 115, duration: 0.24, type: 'sine', gain: 0.15 });
-    this._rawVibrate(45);
+    this._nativePattern([35, 25, 45], [140, 0, 175]);
   }
 
-  // Successful counter: crisp double pulse [35, 30, 65]
+  // Successful counter: crisp double impact [35, 30, 65] ramping up to max 255!
   playCounterSuccess() {
     this._playTone({ freqStart: 560, freqEnd: 1260, duration: 0.17, type: 'triangle', gain: 0.20 });
     this._playTone({ freqStart: 980, freqEnd: 1580, duration: 0.25, type: 'sine', gain: 0.13, delay: 0.035 });
-    this._rawVibrate([35, 30, 65]);
+    this._nativePattern([35, 30, 65], [175, 0, 255]);
   }
 
-  // Wrong counter / self hit: heavy 110ms impact
+  // Wrong counter / got hit: heavy 115ms full-power impact
   playHitOrWrongCounter() {
     this._playTone({ freqStart: 150, freqEnd: 44, duration: 0.27, type: 'sawtooth', gain: 0.17 });
     this._playTone({ freqStart: 210, freqEnd: 90, duration: 0.18, type: 'square', gain: 0.08, delay: 0.02 });
-    this._rawVibrate(110);
+    this._nativePulse(115, 255);
   }
 
   playWarning() {
     this._playTone({ freqStart: 680, freqEnd: 490, duration: 0.12, type: 'triangle', gain: 0.12 });
+    if (this.isNativeAndroid()) {
+      this._nativePulse(20, 95);
+    }
   }
 
   playBoost() {
     this._playTone({ freqStart: 300, freqEnd: 740, duration: 0.14, type: 'sine', gain: 0.13 });
-    this._rawVibrate(22);
+    this._nativePattern([20, 16, 30], [130, 0, 205]);
   }
 
   playWin() {
     this._playTone({ freqStart: 440, freqEnd: 440, duration: 0.13, type: 'triangle', gain: 0.16, delay: 0 });
     this._playTone({ freqStart: 554, freqEnd: 554, duration: 0.13, type: 'triangle', gain: 0.16, delay: 0.10 });
     this._playTone({ freqStart: 659, freqEnd: 880, duration: 0.36, type: 'triangle', gain: 0.20, delay: 0.20 });
-    this._rawVibrate([40, 35, 80]);
+    this._nativePattern([40, 35, 85], [165, 0, 255]);
   }
 
   playLose() {
     this._playTone({ freqStart: 290, freqEnd: 200, duration: 0.18, type: 'sawtooth', gain: 0.13, delay: 0 });
     this._playTone({ freqStart: 195, freqEnd: 88, duration: 0.40, type: 'sawtooth', gain: 0.15, delay: 0.16 });
-    this._rawVibrate([110, 40, 120]);
+    this._nativePattern([110, 45, 130], [230, 0, 255]);
   }
 }
 

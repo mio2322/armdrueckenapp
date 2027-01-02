@@ -139,6 +139,7 @@ const net = new NetClient16x9({
   onPeerLeft() {
     const wasActive = isPlaying || !resultOverlay.classList.contains('hidden');
     isPlaying = false;
+    sound16x9.stopTension();
     countdownOverlay.classList.add('hidden');
     if (wasActive) {
       resultTitle.textContent = 'GEGNER GETRENNT';
@@ -285,6 +286,10 @@ function beginMatchWithCountdown(role) {
 }
 
 function buildInviteUrl(code) {
+  // Inside native Android APK (appassets.androidplatform.net), always share the public GitHub Pages URL!
+  if (sound16x9.isNativeAndroid() || window.location.hostname === 'appassets.androidplatform.net') {
+    return `https://mio2322.github.io/armdrueckenapp/demo-16x9.html?room=${encodeURIComponent(code)}`;
+  }
   const u = new URL(window.location.href);
   u.searchParams.set('room', code);
   return u.toString();
@@ -398,6 +403,7 @@ function startSoloMatch() {
 
 function openMenu() {
   isPlaying = false;
+  sound16x9.stopTension();
   countdownOverlay.classList.add('hidden');
   resultOverlay.classList.add('hidden');
   startOverlay.classList.remove('hidden');
@@ -405,6 +411,7 @@ function openMenu() {
 
 function showResult() {
   isPlaying = false;
+  sound16x9.stopTension();
   const won = engine.winner === 'player';
   const meta = MODES_16X9[currentMode];
   const other = currentMode === 'level1' ? 'level2' : 'level1';
@@ -649,6 +656,11 @@ joinRoomBtn.addEventListener('click', () => {
 shareInviteBtn.addEventListener('click', async () => {
   if (!net.room) return;
   const inviteUrl = buildInviteUrl(net.room);
+  const shareText = `Komm ins 1v1-Armdrücken! Raum-Code: ${net.room}\n${inviteUrl}`;
+  if (sound16x9.isNativeAndroid() && typeof window.AndroidHaptics.shareInvite === 'function') {
+    window.AndroidHaptics.shareInvite('GRIP / PRESSURE – 1v1 Armdrücken', shareText);
+    return;
+  }
   if (navigator.share) {
     try {
       await navigator.share({
@@ -877,6 +889,12 @@ function tick(now) {
 }
 
 // Init + Auto-Join if ?room=XXXX is in the URL!
+if (sound16x9.isNativeAndroid()) {
+  vibBtn.classList.add('native-haptics');
+  vibBtn.title = sound16x9.hasSmoothAmplitude()
+    ? 'Native stufenlose Android-Haptik aktiv'
+    : 'Native Android-Haptik aktiv';
+}
 syncSliders();
 setMode('level2', false);
 setDifficulty('normal');

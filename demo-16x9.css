@@ -438,6 +438,11 @@ html, body {
   opacity: 0.42;
 }
 
+.mini-btn.native-haptics {
+  border-color: rgba(52, 211, 153, 0.78);
+  box-shadow: 0 0 10px rgba(52, 211, 153, 0.35);
+}
+
 /* Layer 4: Wild-Rift Floating Liquid-Glass Arc Buttons (Ebene 2 only) */
 .arc-layer {
   position: absolute;

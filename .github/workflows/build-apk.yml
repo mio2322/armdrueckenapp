@@ -1,0 +1,80 @@
+name: Build Android APK
+
+on:
+  push:
+    branches: [ main ]
+    paths:
+      - 'demo-16x9.html'
+      - 'demo-16x9.css'
+      - 'manifest.json'
+      - 'favicon.svg'
+      - 'src/**'
+      - 'design/**'
+      - 'android-native/**'
+      - '.github/workflows/build-apk.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Gradle 8.7
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+
+      - name: Bundle web app assets into Android APK
+        run: |
+          mkdir -p android-native/app/src/main/assets/public/src
+          mkdir -p android-native/app/src/main/assets/public/design
+          mkdir -p android-native/app/src/main/res/mipmap-xxxhdpi
+          cp demo-16x9.html demo-16x9.css manifest.json favicon.svg android-native/app/src/main/assets/public/
+          cp src/app16x9.js src/engine16x9.js src/renderer16x9.js src/sound16x9.js src/net16x9.js android-native/app/src/main/assets/public/src/
+          cp design/bg_turnier_clean_16x9.jpg design/portrait_normalo_de.jpg design/portrait_panzer_tr.jpg android-native/app/src/main/assets/public/design/
+          if command -v convert >/dev/null 2>&1; then
+            convert design/portrait_normalo_de.jpg -resize 512x512 android-native/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png
+          else
+            cp design/portrait_normalo_de.jpg android-native/app/src/main/res/mipmap-xxxhdpi/ic_launcher.jpg
+          fi
+
+      - name: Build Debug APK
+        working-directory: android-native
+        run: gradle :app:assembleDebug --no-daemon
+
+      - name: Copy & verify APK output
+        run: |
+          cp android-native/app/build/outputs/apk/debug/app-debug.apk grip-pressure-debug.apk
+          ls -lh grip-pressure-debug.apk
+
+      - name: Upload APK as Workflow Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: grip-pressure-debug-apk
+          path: grip-pressure-debug.apk
+          retention-days: 30
+
+      - name: Publish direct 1-click APK to GitHub Release (latest-apk)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view latest-apk >/dev/null 2>&1; then
+            gh release upload latest-apk grip-pressure-debug.apk --clobber
+          else
+            gh release create latest-apk grip-pressure-debug.apk \
+              --title "GRIP / PRESSURE – Neueste Android-APK (Alpha)" \
+              --notes "Automatisch gebaute Android-Debug-APK mit nativem Vollbild, stufenloser Android-Haptik (VibrationEffect), Hochkant 9:16 + Querformat 16:9 und Online-1v1." \
+              --prerelease
+          fi
