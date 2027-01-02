@@ -1,0 +1,478 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="theme-color" content="#070a12" />
+  <link rel="manifest" href="../manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="../favicon.svg" />
+  <link rel="apple-touch-icon" href="../design/portrait_normalo_de.jpg" />
+  <title>GRIP / PRESSURE – Vision Voll-Baukasten</title>
+  <link rel="stylesheet" href="./vision.css?v=20270102v3" />
+</head>
+<body>
+  <div id="viewportRoot" class="viewport-16x9">
+    <!-- Layer 0: Dynamic Camera Rig (zoom, tilt, breathing & shake move artwork + locked FX together!) -->
+    <div id="cameraRig" class="camera-rig">
+      <div id="bgScene" class="bg-scene"></div>
+      <canvas id="fxSceneCanvas" class="fx-scene-canvas"></canvas>
+    </div>
+
+    <!-- Layer 1b: Frosted Liquid-Glass Control Dock (Portrait Mode only) -->
+    <div id="portraitGlassDock" class="portrait-glass-dock"></div>
+
+    <!-- Layer 2: Interactive Rock-Steady Liquid-Glass Canvas -->
+    <canvas id="stageCanvas"></canvas>
+
+    <!-- Layer 3: Street-Fighter Top HUD (only 2 clean utility buttons: Pause & Settings!) -->
+    <header class="sf-hud">
+      <!-- Left Fighter -->
+      <div class="fighter-hud left">
+        <div id="leftPortraitFrame" class="portrait-frame">
+          <img src="../design/portrait_normalo_de.jpg" alt="Normalo DE" />
+          <span class="flag-chip" aria-label="Deutschland">🇩🇪</span>
+        </div>
+        <div class="hud-bars">
+          <div class="hud-name-row">
+            <span id="leftFighterName">NORMALO</span>
+            <span id="leftRoleTag" class="hud-role-tag">DU</span>
+          </div>
+          <div class="stamina-track">
+            <div id="playerStaminaFill" class="stamina-fill"></div>
+          </div>
+          <div class="hud-corner-row left">
+            <button id="pauseBtn" class="hud-clean-btn" title="Pause / Menü" aria-label="Pause">
+              <svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="5" width="4" height="14" rx="1.2"/><rect x="14" y="5" width="4" height="14" rx="1.2"/></svg>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Center: Angle Gauge Arc + Upgraded Tilting Hand-Close-Up Cam -->
+      <div class="center-hud">
+        <div class="angle-gauge-wrap">
+          <svg class="angle-arc-svg" viewBox="0 0 160 32" preserveAspectRatio="xMidYMax meet">
+            <defs>
+              <linearGradient id="armArcGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+                <stop offset="0%" stop-color="#ef4444" />
+                <stop offset="50%" stop-color="#facc15" />
+                <stop offset="100%" stop-color="#22c55e" />
+              </linearGradient>
+            </defs>
+            <path d="M 10 29 A 76 76 0 0 1 150 29" fill="none" stroke="rgba(10,14,24,0.85)" stroke-width="11" stroke-linecap="round" />
+            <path d="M 10 29 A 76 76 0 0 1 150 29" fill="none" stroke="url(#armArcGrad)" stroke-width="7" stroke-linecap="round" />
+            <line x1="80" y1="2" x2="80" y2="12" stroke="#ffffff" stroke-width="2" />
+          </svg>
+          <div id="gaugeNeedle" class="gauge-needle"></div>
+        </div>
+        <div id="handBox" class="hand-box">
+          <canvas id="handCanvas"></canvas>
+          <span id="angleBadge" class="angle-badge">0°</span>
+        </div>
+      </div>
+
+      <!-- Right Fighter -->
+      <div class="fighter-hud right">
+        <div id="rightPortraitFrame" class="portrait-frame">
+          <img src="../design/portrait_panzer_tr.jpg" alt="Panzer TR" />
+          <span class="flag-chip" aria-label="Türkei">🇹🇷</span>
+        </div>
+        <div class="hud-bars">
+          <div class="hud-name-row">
+            <span id="rightFighterName">PANZER</span>
+            <span id="rightOpponentTag" class="hud-role-tag">KI</span>
+          </div>
+          <div class="stamina-track">
+            <div id="aiStaminaFill" class="stamina-fill"></div>
+          </div>
+          <div class="hud-corner-row right">
+            <span id="pingBadge" class="ping-badge hidden">-- ms</span>
+            <button id="tuningBtn" class="hud-clean-btn" title="Einstellungen &amp; Baukasten" aria-label="Einstellungen">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="12" r="3.2"/>
+                <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/>
+              </svg>
+            </button>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- Dynamic In-Match Blitz-Event Tap Pill & Result Banner -->
+    <div id="blitzTapWrap" class="blitz-tap-wrap hidden">
+      <button id="blitzTapBtn" class="blitz-tap-btn" type="button">
+        <span class="blitz-tap-title">⚡ BLITZ! GRIFF!</span>
+        <span class="blitz-tap-sub">Tippen oder [E]</span>
+        <span id="blitzBar" class="blitz-bar"></span>
+      </button>
+    </div>
+
+    <div id="blitzBanner" class="blitz-banner hidden">
+      <div id="blitzBannerText" class="blitz-banner-text"></div>
+      <div id="blitzBannerSub" class="blitz-banner-sub"></div>
+    </div>
+
+    <!-- Optional Blind-Finte tactical pill (visible ONLY when sonarMode === 'move' in Ebene 2!) -->
+    <button id="blindFeintBtn" class="blind-feint-btn hidden" type="button" title="Blind-Finte zünden (F / 4)">
+      <span>👁️</span>
+      <span>Finte</span>
+      <span class="arc-key">F</span>
+    </button>
+
+    <!-- Layer 4: Wild-Rift Floating Arc Buttons (Ebene 2 ONLY, Touch-Lock!) -->
+    <div id="arcLayer" class="arc-layer">
+      <button id="atkToproll" class="arc-btn cyan" data-attack="toproll" title="Wegstoß / Toproll (1)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+          <circle cx="12" cy="12" r="2.2" fill="currentColor" />
+          <path d="M8.5 8.5a5 5 0 0 0 0 7" />
+          <path d="M15.5 8.5a5 5 0 0 1 0 7" />
+          <path d="M5.5 5.8a9 9 0 0 0 0 12.4" />
+          <path d="M18.5 5.8a9 9 0 0 1 0 12.4" />
+        </svg>
+        <span class="arc-key">1</span>
+      </button>
+
+      <button id="atkHook" class="arc-btn purple" data-attack="hook" title="Klebrig / Hook (2)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M6 17v-5a6 6 0 0 1 12 0v5" />
+          <path d="M4.5 17h3M16.5 17h3" />
+          <path d="M6 14h2M16 14h2" />
+        </svg>
+        <span class="arc-key">2</span>
+      </button>
+
+      <button id="atkHit" class="arc-btn gold" data-attack="hit" title="Arm-Ruck / The Hit (3)">
+        <svg viewBox="0 0 24 24" fill="currentColor">
+          <path d="M13 2 4.5 13h6L9.5 22 19.5 10.5h-6L13 2Z" />
+        </svg>
+        <span class="arc-key">3</span>
+      </button>
+
+      <button id="cntToproll" class="arc-btn cyan" data-counter="toproll" title="Konter 1: Schock-Schild (J)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 3 5 6v6c0 4.5 3 7.5 7 9 4-1.5 7-4.5 7-9V6l-7-3Z" />
+          <path d="M9.5 9.5a3.5 3.5 0 0 0 0 5M14.5 9.5a3.5 3.5 0 0 1 0 5" />
+        </svg>
+        <span class="arc-key">J</span>
+      </button>
+
+      <button id="cntHook" class="arc-btn purple" data-counter="hook" title="Konter 2: Griff-Lösen (K)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 3 5 6v6c0 4.5 3 7.5 7 9 4-1.5 7-4.5 7-9V6l-7-3Z" />
+          <path d="M9 14v-2.5a3 3 0 0 1 6 0V14" />
+        </svg>
+        <span class="arc-key">K</span>
+      </button>
+
+      <button id="cntHit" class="arc-btn gold" data-counter="hit" title="Konter 3: Gegen-Block (L)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 3 5 6v6c0 4.5 3 7.5 7 9 4-1.5 7-4.5 7-9V6l-7-3Z" />
+          <path d="M12.8 7.5 9.5 12h2.7l-.6 4.5 3.6-4.8h-2.7l.3-4.2Z" fill="currentColor" stroke="none" />
+        </svg>
+        <span class="arc-key">L</span>
+      </button>
+    </div>
+
+    <!-- Box-Einlauf (Walkout Rhythm Minigame) Overlay -->
+    <div id="walkoutOverlay" class="walkout-overlay hidden">
+      <canvas id="walkoutCanvas"></canvas>
+      <div class="walkout-touch-split">
+        <button id="walkoutLeftTap" class="walkout-tap-zone left" type="button" aria-label="Links Takt"></button>
+        <button id="walkoutRightTap" class="walkout-tap-zone right" type="button" aria-label="Rechts Takt"></button>
+      </div>
+      <button id="walkoutSkipBtn" class="walkout-skip-btn" type="button">Überspringen ⏭</button>
+    </div>
+
+    <!-- Collapsible Settings & Full Alpha-Vision Baukasten Drawer -->
+    <aside id="tuningDrawer" class="tuning-drawer hidden">
+      <div class="tuning-head">
+        <span>⚙️ Einstellungen · Vision-Baukasten</span>
+        <button id="tuningCloseBtn" class="mini-btn" type="button">✕</button>
+      </div>
+
+      <div class="toggle-grid">
+        <label class="toggle-row" style="margin:2px 0;">
+          <span>Ton</span>
+          <input id="tuneSound" type="checkbox" checked />
+        </label>
+        <label class="toggle-row" style="margin:2px 0;">
+          <span id="vibLabel">Haptik / Vibration</span>
+          <input id="tuneVib" type="checkbox" checked />
+        </label>
+        <label class="toggle-row" style="margin:2px 0; grid-column: 1 / -1;">
+          <span>🎬 Lebendige Kampf-Szene (Kamera, Schweiß, Adern)</span>
+          <input id="tuneLivingScene" type="checkbox" data-mod-key="livingSceneEnabled" checked />
+        </label>
+      </div>
+
+      <div id="drawerModulesBox" class="drawer-modules-box">
+        <div class="builder-section-label">Moves &amp; Basis (Ebene 2)</div>
+        <div class="module-chip-grid">
+          <label class="mod-chip cyan"><input type="checkbox" data-mod-key="moveToproll" checked /><span>Wegstoß</span></label>
+          <label class="mod-chip purple"><input type="checkbox" data-mod-key="moveHook" checked /><span>Klebrig</span></label>
+          <label class="mod-chip gold"><input type="checkbox" data-mod-key="moveHit" checked /><span>Arm-Ruck</span></label>
+          <label class="mod-chip"><input type="checkbox" data-mod-key="slipBoostEnabled" checked /><span>Slip-Boost</span></label>
+          <label class="mod-chip"><input type="checkbox" data-mod-key="kingsMoveEnabled" checked /><span>King’s Move</span></label>
+          <label class="mod-chip"><input type="checkbox" data-mod-key="dangerRimGlow" checked /><span>Gefahr-Rand</span></label>
+        </div>
+
+        <div class="builder-section-label">Arena-Zonen</div>
+        <div class="module-chip-grid" style="grid-template-columns:1fr 1fr;">
+          <label class="mod-chip emerald"><input type="checkbox" data-mod-key="centerGateEnabled" /><span>Mittel-Tor</span></label>
+          <label class="mod-chip red"><input type="checkbox" data-mod-key="ringOutEnabled" /><span>Aus-Grenze (Ring-Out)</span></label>
+        </div>
+
+        <div class="builder-section-label">Sonar-Pop / Blind-Finte</div>
+        <div class="seg-row" data-seg-key="sonarMode">
+          <button type="button" class="seg-btn active" data-seg-val="off">Aus</button>
+          <button type="button" class="seg-btn" data-seg-val="persistent">Dauerhaft</button>
+          <button type="button" class="seg-btn" data-seg-val="move">Als Move</button>
+        </div>
+
+        <div class="builder-section-label">Box-Einlauf (Walkout)</div>
+        <div class="seg-row" data-seg-key="walkoutMode">
+          <button type="button" class="seg-btn active" data-seg-val="off">Aus</button>
+          <button type="button" class="seg-btn" data-seg-val="easy">Leicht</button>
+          <button type="button" class="seg-btn" data-seg-val="hard">Schwer</button>
+        </div>
+
+        <div class="builder-section-label">Blitz-Event + Hook-Kurbeln (3,5 s)</div>
+        <div class="seg-row" data-seg-key="blitzMode">
+          <button type="button" class="seg-btn active" data-seg-val="off">Aus</button>
+          <button type="button" class="seg-btn" data-seg-val="skill">Skill (0 %)</button>
+          <button type="button" class="seg-btn" data-seg-val="surprise">Glück (20 %)</button>
+        </div>
+
+        <div class="builder-section-label">Charakter-Stats (5 Rollen)</div>
+        <div class="seg-row two" data-seg-key="roleStatsEnabled">
+          <button type="button" class="seg-btn active" data-seg-val="false">Aus (Fair 50/50)</button>
+          <button type="button" class="seg-btn" data-seg-val="true">An (Rollen-Stats)</button>
+        </div>
+        <div id="drawerRolePickers" class="role-picker-pair hidden">
+          <div class="role-pick-col">
+            <span>Du:</span>
+            <select data-role-select="playerRole" class="role-select"></select>
+          </div>
+          <div class="role-pick-col">
+            <span>Gegner:</span>
+            <select data-role-select="aiRole" class="role-select"></select>
+          </div>
+        </div>
+      </div>
+
+      <div class="slider-row">
+        <div class="slider-label"><span>Zähigkeit (Viskosität)</span><span id="valViscosity">1.00x</span></div>
+        <input id="tuneViscosity" type="range" min="0.5" max="2.0" step="0.05" value="1.0" />
+      </div>
+      <div class="slider-row">
+        <div class="slider-label"><span>Konter-Zeitfenster (3-aus-3)</span><span id="valCounter">0.85s</span></div>
+        <input id="tuneCounter" type="range" min="0.45" max="1.40" step="0.05" value="0.85" />
+      </div>
+      <div class="slider-row">
+        <div class="slider-label"><span>Arm-Geschwindigkeit</span><span id="valArmSpeed">1.00x</span></div>
+        <input id="tuneArmSpeed" type="range" min="0.6" max="1.8" step="0.05" value="1.0" />
+      </div>
+      <div class="slider-row">
+        <div class="slider-label"><span>Ausdauer-Kosten</span><span id="valStamina">1.00x</span></div>
+        <input id="tuneStamina" type="range" min="0.5" max="1.8" step="0.05" value="1.0" />
+      </div>
+      <div class="slider-row">
+        <div class="slider-label"><span>Äußere Pads (Steuer-Art)</span></div>
+        <div class="diff-row" style="grid-template-columns:1fr 1fr;margin-bottom:4px;">
+          <button type="button" class="diff-btn active" data-pad-mode="absolute">1:1 Spiegelpad</button>
+          <button type="button" class="diff-btn" data-pad-mode="relative">Relativ-Touchpad</button>
+        </div>
+      </div>
+      <div class="slider-row">
+        <div class="slider-label"><span>Ausrichtung (Hochkant / Quer)</span></div>
+        <div class="diff-row" style="grid-template-columns:1fr 1fr 1fr;margin-bottom:4px;">
+          <button type="button" class="diff-btn active" data-orient-mode="auto">Auto</button>
+          <button type="button" class="diff-btn" data-orient-mode="portrait">Hochkant</button>
+          <button type="button" class="diff-btn" data-orient-mode="landscape">Quer</button>
+        </div>
+      </div>
+      <div class="diff-row" style="margin-bottom:8px;">
+        <button type="button" class="diff-btn" data-diff="easy">Leicht</button>
+        <button type="button" class="diff-btn active" data-diff="normal">Mittel</button>
+        <button type="button" class="diff-btn" data-diff="hard">Hart</button>
+      </div>
+      <button id="tuningResetBtn" type="button" class="secondary-btn" style="margin-top:0;padding:7px;">Standardwerte</button>
+    </aside>
+
+    <!-- Pause Overlay -->
+    <div id="pauseOverlay" class="overlay hidden">
+      <div class="modal-card" style="max-width:340px;text-align:center;">
+        <h2 class="modal-title">PAUSE</h2>
+        <p id="pauseSub" class="modal-sub">Match pausiert</p>
+        <button id="resumeBtn" type="button" class="primary-btn">▶ WEITERSPIELEN</button>
+        <button id="pauseRestartBtn" type="button" class="secondary-btn">🔄 Match neu starten</button>
+        <button id="pauseMenuBtn" type="button" class="secondary-btn">🏠 Hauptmenü / 1v1-Lobby</button>
+      </div>
+    </div>
+
+    <!-- Online / Match Countdown Overlay -->
+    <div id="countdownOverlay" class="countdown-overlay hidden">
+      <div id="countdownText" class="countdown-text">3</div>
+    </div>
+
+    <!-- Start Menu Overlay -->
+    <div id="startOverlay" class="overlay">
+      <div class="modal-card vision-modal">
+        <!-- Clear Back Link to Stable Version at very top! -->
+        <a href="../demo-16x9.html" class="back-stable-link">← Zurück zur stabilen Version</a>
+
+        <div class="vision-badge-row">
+          <span class="vision-pill">✨ VOLL-VISION · ALPHA-BAUKASTEN</span>
+        </div>
+        <h1 class="modal-title">GRIP / PRESSURE</h1>
+        <p class="modal-sub">Alle Alpha-Module + Lebendige Kampf-Szene (ohne Solokarriere)</p>
+
+        <div class="play-tabs">
+          <button type="button" class="play-tab active" data-play-tab="solo">🤖 Gegen KI</button>
+          <button type="button" class="play-tab" data-play-tab="online">⚔️ 1v1 Online</button>
+        </div>
+
+        <div class="mode-grid">
+          <button type="button" class="mode-card" data-mode-card="level1">
+            <div class="mode-card-head">
+              <span>Ebene 1 – Clean</span>
+              <span class="pill-tag">Pur</span>
+            </div>
+            <p>100 % pures 2-Daumen-Verfolgen – alle Module &amp; Buttons aus.</p>
+          </button>
+
+          <button type="button" class="mode-card selected" data-mode-card="level2">
+            <div class="mode-card-head">
+              <span>Ebene 2 – Baukasten</span>
+              <span class="pill-tag gold">Voll-Vision</span>
+            </div>
+            <p>Jedes Modul einzeln an-/abschaltbar + Rollen-Stats, Walkout &amp; Blitz-Events.</p>
+          </button>
+        </div>
+
+        <!-- Quick preset bar for fast testing! -->
+        <div id="menuModulesBox" class="menu-modules-box">
+          <div class="menu-modules-head">
+            <span>🎛️ Alpha-Modul-Baukasten</span>
+            <div class="preset-mini-row">
+              <button type="button" id="presetAllOnBtn" class="preset-mini-btn">Alles an</button>
+              <button type="button" id="presetBasisBtn" class="preset-mini-btn">Nur Basis</button>
+            </div>
+          </div>
+
+          <div class="builder-section-label">Moves &amp; Basis</div>
+          <div class="module-chip-grid">
+            <label class="mod-chip cyan"><input type="checkbox" data-mod-key="moveToproll" checked /><span>Wegstoß</span></label>
+            <label class="mod-chip purple"><input type="checkbox" data-mod-key="moveHook" checked /><span>Klebrig</span></label>
+            <label class="mod-chip gold"><input type="checkbox" data-mod-key="moveHit" checked /><span>Arm-Ruck</span></label>
+            <label class="mod-chip"><input type="checkbox" data-mod-key="slipBoostEnabled" checked /><span>Slip-Boost</span></label>
+            <label class="mod-chip"><input type="checkbox" data-mod-key="kingsMoveEnabled" checked /><span>King’s Move</span></label>
+            <label class="mod-chip"><input type="checkbox" data-mod-key="dangerRimGlow" checked /><span>Gefahr-Rand</span></label>
+          </div>
+
+          <div class="builder-section-label">1. Sonar-Pop / Blind-Finte</div>
+          <div class="seg-row" data-seg-key="sonarMode">
+            <button type="button" class="seg-btn active" data-seg-val="off">Aus</button>
+            <button type="button" class="seg-btn" data-seg-val="persistent">Dauerhaft</button>
+            <button type="button" class="seg-btn" data-seg-val="move">Als Move (F)</button>
+          </div>
+
+          <div class="builder-section-label">2. Box-Einlauf (Walkout-Rhythmus)</div>
+          <div class="seg-row" data-seg-key="walkoutMode">
+            <button type="button" class="seg-btn active" data-seg-val="off">Aus</button>
+            <button type="button" class="seg-btn" data-seg-val="easy">Leicht</button>
+            <button type="button" class="seg-btn" data-seg-val="hard">Schwer</button>
+          </div>
+
+          <div class="builder-section-label">3. Blitz-Event &amp; Hook-Kurbeln (3,5 s ↻/↺)</div>
+          <div class="seg-row" data-seg-key="blitzMode">
+            <button type="button" class="seg-btn active" data-seg-val="off">Aus</button>
+            <button type="button" class="seg-btn" data-seg-val="skill">Rein Skill (0 %)</button>
+            <button type="button" class="seg-btn" data-seg-val="surprise">Glück (20 %)</button>
+          </div>
+
+          <div class="builder-section-label">4. Mittel-Tor &amp; Aus-Grenze („Ring-Out“)</div>
+          <div class="module-chip-grid" style="grid-template-columns:1fr 1fr;">
+            <label class="mod-chip emerald"><input type="checkbox" data-mod-key="centerGateEnabled" /><span>Mittel-Tor</span></label>
+            <label class="mod-chip red"><input type="checkbox" data-mod-key="ringOutEnabled" /><span>Aus-Grenze (Ring-Out)</span></label>
+          </div>
+
+          <div class="builder-section-label">5. Charakter-Stats (5 Rollen-Presets)</div>
+          <div class="seg-row two" data-seg-key="roleStatsEnabled">
+            <button type="button" class="seg-btn active" data-seg-val="false">Aus (Fair 50/50)</button>
+            <button type="button" class="seg-btn" data-seg-val="true">An (Rollen-Stats)</button>
+          </div>
+          <div id="menuRolePickers" class="role-panel hidden">
+            <div class="role-picker-pair">
+              <div class="role-pick-col">
+                <span>Deine Rolle:</span>
+                <select data-role-select="playerRole" class="role-select"></select>
+              </div>
+              <div class="role-pick-col">
+                <span>Gegner-Rolle:</span>
+                <select data-role-select="aiRole" class="role-select"></select>
+              </div>
+            </div>
+            <div id="roleStatsPreview" class="role-stats-preview"></div>
+          </div>
+
+          <div class="builder-section-label">6. Kampf-Szene</div>
+          <label class="mod-chip scene-toggle" style="width:100%;justify-content:space-between;">
+            <span>🎬 Lebendige Kampf-Szene (Zoom, Schweiß, Adern, Hitze, Finish)</span>
+            <input type="checkbox" data-mod-key="livingSceneEnabled" checked />
+          </label>
+        </div>
+
+        <!-- Solo vs KI Panel -->
+        <div id="soloPanel">
+          <div class="diff-row">
+            <button type="button" class="diff-btn" data-diff="easy">Leicht</button>
+            <button type="button" class="diff-btn active" data-diff="normal">Mittel</button>
+            <button type="button" class="diff-btn" data-diff="hard">Hart</button>
+          </div>
+          <p class="controls-note">
+            Desktop: <strong>WASD</strong> = Links · <strong>Maus</strong> = Rechts · <strong>1/2/3</strong> = Moves · <strong>J/K/L</strong> = Konter · <strong>F</strong> = Blind-Finte · <strong>E</strong> = Blitz · <strong>Space</strong> = Boost
+          </p>
+          <button id="startPlayBtn" type="button" class="primary-btn">MATCH STARTEN</button>
+        </div>
+
+        <!-- Online 1v1 Lobby Panel -->
+        <div id="onlinePanel" class="hidden">
+          <div id="roomSetupBox" class="online-box">
+            <button id="createRoomBtn" type="button" class="primary-btn">⚔️ 1v1-RAUM ERSTELLEN</button>
+            <div class="join-row">
+              <input id="joinRoomInput" type="text" maxlength="8" placeholder="Raum-Code (z. B. A7K2)" autocomplete="off" />
+              <button id="joinRoomBtn" type="button" class="join-btn">Beitreten</button>
+            </div>
+          </div>
+
+          <div id="roomActiveBox" class="online-box hidden">
+            <div class="room-code-wrap">
+              <span class="room-code-label">RAUM-CODE</span>
+              <span id="roomCodeDisplay" class="room-code-val">----</span>
+            </div>
+            <div id="roomStatusText" class="room-status waiting">Warte auf Freund… (1/2)</div>
+            <button id="shareInviteBtn" type="button" class="primary-btn" style="margin-top:8px;">🔗 Einladungslink teilen / kopieren</button>
+            <button id="leaveRoomBtn" type="button" class="secondary-btn">Raum verlassen</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Match Result Overlay -->
+    <div id="resultOverlay" class="overlay hidden">
+      <div class="modal-card" style="max-width:400px;">
+        <h2 id="resultTitle" class="result-title win">SIEG!</h2>
+        <p id="resultSub" class="modal-sub"></p>
+        <div id="resultStats" class="result-stats"></div>
+        <button id="rematchBtn" type="button" class="primary-btn">NOCHMAL</button>
+        <button id="switchModeResultBtn" type="button" class="secondary-btn">Modus wechseln</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="./src/app.js?v=20270102v3"></script>
+</body>
+</html>
