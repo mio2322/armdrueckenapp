@@ -889,11 +889,13 @@ function tick(now) {
 }
 
 // Init + Auto-Join if ?room=XXXX is in the URL!
+const apkDownloadLink = document.getElementById('apkDownloadLink');
 if (sound16x9.isNativeAndroid()) {
   vibBtn.classList.add('native-haptics');
   vibBtn.title = sound16x9.hasSmoothAmplitude()
     ? 'Native stufenlose Android-Haptik aktiv'
     : 'Native Android-Haptik aktiv';
+  if (apkDownloadLink) apkDownloadLink.classList.add('hidden');
 }
 syncSliders();
 setMode('level2', false);
