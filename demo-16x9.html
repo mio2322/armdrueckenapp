@@ -10,7 +10,7 @@
   <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
   <link rel="apple-touch-icon" href="./design/portrait_normalo_de.jpg" />
   <title>GRIP / PRESSURE – 16:9 Turnier-Demo</title>
-  <link rel="stylesheet" href="./demo-16x9.css?v=20270102d" />
+  <link rel="stylesheet" href="./demo-16x9.css?v=20270102f" />
 </head>
 <body>
   <div id="viewportRoot" class="viewport-16x9">
@@ -153,18 +153,11 @@
       </button>
     </div>
 
-    <!-- Collapsible Settings & Live-Tuning Drawer (all controls clearly labeled!) -->
+    <!-- Collapsible Settings & Live-Tuning Drawer (clean, no confusing mode switch mid-match!) -->
     <aside id="tuningDrawer" class="tuning-drawer hidden">
       <div class="tuning-head">
-        <span>⚙️ Einstellungen &amp; Test-Optionen</span>
+        <span>⚙️ Einstellungen</span>
         <button id="tuningCloseBtn" class="mini-btn">✕</button>
-      </div>
-      <div class="slider-row">
-        <div class="slider-label"><span>Spiel-Modus</span></div>
-        <div class="diff-row" style="grid-template-columns:1fr 1fr;margin-bottom:5px;">
-          <button class="diff-btn" data-mode-quick="level1">Ebene 1 (Clean)</button>
-          <button class="diff-btn active" data-mode-quick="level2">Ebene 2 (3+3)</button>
-        </div>
       </div>
       <div class="toggle-grid">
         <label class="toggle-row" style="margin:2px 0;">
@@ -175,6 +168,17 @@
           <span id="vibLabel">Haptik / Vibration</span>
           <input id="tuneVib" type="checkbox" checked />
         </label>
+      </div>
+      <div id="drawerModulesBox" class="drawer-modules-box">
+        <div class="slider-label" style="margin-bottom:4px;"><span>Aktive Ebene-2-Module</span></div>
+        <div class="module-chip-grid">
+          <label class="mod-chip cyan"><input type="checkbox" data-mod-key="moveToproll" checked /><span>Wegstoß</span></label>
+          <label class="mod-chip purple"><input type="checkbox" data-mod-key="moveHook" checked /><span>Klebrig</span></label>
+          <label class="mod-chip gold"><input type="checkbox" data-mod-key="moveHit" checked /><span>Arm-Ruck</span></label>
+          <label class="mod-chip"><input type="checkbox" data-mod-key="slipBoostEnabled" checked /><span>Slip-Boost</span></label>
+          <label class="mod-chip"><input type="checkbox" data-mod-key="kingsMoveEnabled" checked /><span>King’s Move</span></label>
+          <label class="mod-chip"><input type="checkbox" data-mod-key="dangerRimGlow" checked /><span>Gefahr-Rand</span></label>
+        </div>
       </div>
       <div class="slider-row">
         <div class="slider-label"><span>Zähigkeit (Viskosität)</span><span id="valViscosity">1.00x</span></div>
@@ -207,14 +211,6 @@
           <button class="diff-btn" data-orient-mode="landscape">Quer</button>
         </div>
       </div>
-      <label class="toggle-row">
-        <span>Richtungs-Glühen bei Gefahr (rechts)</span>
-        <input id="tuneDangerGlow" type="checkbox" checked />
-      </label>
-      <label class="toggle-row">
-        <span>Verteidigungs-Tasche (King’s Move)</span>
-        <input id="tuneKingsMove" type="checkbox" checked />
-      </label>
       <div class="diff-row" style="margin-bottom:8px;">
         <button class="diff-btn" data-diff="easy">Leicht</button>
         <button class="diff-btn active" data-diff="normal">Mittel</button>
@@ -254,18 +250,34 @@
           <button class="mode-card" data-mode-card="level1">
             <div class="mode-card-head">
               <span>Ebene 1 – Clean</span>
-              <span class="pill-tag">0 Buttons</span>
+              <span class="pill-tag">Pur</span>
             </div>
-            <p>Pures 2-Daumen-Duell: Verfolgen, zähe Masse beidseitig, Atem-Kern &amp; Armwinkel.</p>
+            <p>100 % pures 2-Daumen-Verfolgen (ohne Moves, ohne King’s Move, ohne Extras).</p>
           </button>
 
           <button class="mode-card selected" data-mode-card="level2">
             <div class="mode-card-head">
-              <span>Ebene 2 – Turnier</span>
-              <span class="pill-tag gold">3 + 3 Moves</span>
+              <span>Ebene 2 – Baukasten</span>
+              <span class="pill-tag gold">Anpassbar</span>
             </div>
-            <p>Wegstoß (Cyan), Klebrig (Lila), Arm-Ruck (Gold) ↔ 3 passende Konter rechts.</p>
+            <p>Wähle unten genau aus, welche Moves &amp; Extras aktiv sind (1, 2 oder 3 Moves, King’s Move, Slip-Boost).</p>
           </button>
+        </div>
+
+        <!-- Ebene 2 Module Builder (visible ONLY when Ebene 2 is selected!) -->
+        <div id="menuModulesBox" class="menu-modules-box">
+          <div class="menu-modules-head">🎛️ Module für Ebene 2 (einzeln an-/abschaltbar)</div>
+          <div class="module-chip-grid">
+            <label class="mod-chip cyan"><input type="checkbox" data-mod-key="moveToproll" checked /><span>Wegstoß</span></label>
+            <label class="mod-chip purple"><input type="checkbox" data-mod-key="moveHook" checked /><span>Klebrig</span></label>
+            <label class="mod-chip gold"><input type="checkbox" data-mod-key="moveHit" checked /><span>Arm-Ruck</span></label>
+            <label class="mod-chip"><input type="checkbox" data-mod-key="slipBoostEnabled" checked /><span>Slip-Boost</span></label>
+            <label class="mod-chip" title="Notbrems-Tasche unten rechts ab -45°"><input type="checkbox" data-mod-key="kingsMoveEnabled" checked /><span>King’s Move</span></label>
+            <label class="mod-chip"><input type="checkbox" data-mod-key="dangerRimGlow" checked /><span>Gefahr-Rand</span></label>
+          </div>
+          <div class="menu-modules-note">
+            <strong>King’s Move:</strong> Ab -45° erscheint unten rechts eine goldene Tasche – Blob reinziehen = Notbremse (-72 % Druck, kostet Ausdauer).
+          </div>
         </div>
 
         <!-- Solo vs KI Panel -->
@@ -326,6 +338,6 @@
     </div>
   </div>
 
-  <script type="module" src="./src/app16x9.js?v=20270102e"></script>
+  <script type="module" src="./src/app16x9.js?v=20270102f"></script>
 </body>
 </html>

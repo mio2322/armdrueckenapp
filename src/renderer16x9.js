@@ -1,4 +1,4 @@
-import { MOVES_16X9, KINGS_POCKET } from './engine16x9.js?v=20270102d';
+import { MOVES_16X9, KINGS_POCKET } from './engine16x9.js?v=20270102f';
 
 function clamp(v, min, max) {
   return Math.max(min, Math.min(max, v));
@@ -423,7 +423,7 @@ export class Renderer16x9 {
         : 'rgba(248, 113, 113, 0.58)';
     ctx.stroke();
 
-    if (tuning.dangerRimGlow && engine.dangerIntensity > 0.06) {
+    if (engine.mode === 'level2' && tuning.dangerRimGlow && engine.dangerIntensity > 0.06) {
       const span = 0.75 + engine.dangerIntensity * 0.55;
       const a0 = engine.dangerAngle - span;
       const a1 = engine.dangerAngle + span;
@@ -457,8 +457,8 @@ export class Renderer16x9 {
     const dx = cx + engine.defPos.x * r;
     const dy = cy + engine.defPos.y * r;
 
-    // Schritt 2: King's Move Defensive Pocket (appears at bottom of right Sight Circle when arm <= -45°!)
-    if (tuning.kingsMoveEnabled && engine.kingsPocketAvailable) {
+    // Schritt 2: King's Move Defensive Pocket (Ebene 2 + enabled only!)
+    if (engine.mode === 'level2' && tuning.kingsMoveEnabled && engine.kingsPocketAvailable) {
       const kx = cx + KINGS_POCKET.x * r;
       const ky = cy + KINGS_POCKET.y * r;
       const kr = KINGS_POCKET.r * r;

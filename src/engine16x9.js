@@ -1,4 +1,4 @@
-import { sound16x9 } from './sound16x9.js?v=20270102d';
+import { sound16x9 } from './sound16x9.js?v=20270102f';
 
 export const MODES_16X9 = {
   level1: {
@@ -90,14 +90,28 @@ export const DIFFICULTIES_16X9 = {
 };
 
 export const DEFAULT_TUNING_16X9 = {
-  viscosity: 1.0,       // 0.5 .. 2.0
-  counterWindow: 0.85,  // 0.45 .. 1.40 s
-  armSpeed: 1.0,        // 0.6 .. 1.8
-  staminaCost: 1.0,     // 0.5 .. 1.8
-  padMode: 'absolute',  // 'absolute' (1:1 Spiegelpad) | 'relative' (Touchpad)
-  dangerRimGlow: true,  // directional red panic rim glow on right view circle
-  kingsMoveEnabled: true // Schritt 2 Alpha-Toggle: Verteidigungs-Tasche ("King's Move")
+  viscosity: 1.0,        // 0.5 .. 2.0
+  counterWindow: 0.85,   // 0.45 .. 1.40 s
+  armSpeed: 1.0,         // 0.6 .. 1.8
+  staminaCost: 1.0,      // 0.5 .. 1.8
+  padMode: 'absolute',   // 'absolute' (1:1 Spiegelpad) | 'relative' (Touchpad)
+  // Ebene 2 individual Alpha-Module toggles (all OFF in Ebene 1 Clean!)
+  moveToproll: true,     // Wegstoß (Cyan)
+  moveHook: true,        // Klebrig (Lila)
+  moveHit: true,         // Arm-Ruck (Gold)
+  slipBoostEnabled: true,// Aufhol-Boost per Flick / Doppeltip
+  kingsMoveEnabled: true,// Verteidigungs-Tasche ab -45°
+  dangerRimGlow: true    // Rotes Richtungs-Glühen bei Gefahr
 };
+
+export function getEnabledMoveIds(mode, tuning) {
+  if (mode !== 'level2') return [];
+  const ids = [];
+  if (tuning.moveToproll) ids.push('toproll');
+  if (tuning.moveHook) ids.push('hook');
+  if (tuning.moveHit) ids.push('hit');
+  return ids;
+}
 
 // Fixed normalized location of the King's Move defensive pocket at the bottom rim of right view circle
 export const KINGS_POCKET = { x: 0, y: 0.58, r: 0.30 };
@@ -259,8 +273,16 @@ export class Engine16x9 {
       this.defTarget = clampToCircle(rightTarget.x, rightTarget.y, 0.86);
     }
 
-    // Aufhol-Boost (Slip) on right flick when solo or host
-    if (this.onlineRole !== 'p2' && rightFlickSpeed > 3.9 && !this.incomingMove && !this.finished && tuning) {
+    // Aufhol-Boost (Slip) on right flick: Ebene 2 + slipBoostEnabled only!
+    if (
+      this.mode === 'level2' &&
+      tuning &&
+      tuning.slipBoostEnabled &&
+      this.onlineRole !== 'p2' &&
+      rightFlickSpeed > 3.9 &&
+      !this.incomingMove &&
+      !this.finished
+    ) {
       const lag = Math.hypot(this.defTarget.x - this.defPos.x, this.defTarget.y - this.defPos.y);
       const err = Math.hypot(this.aiAtkPos.x - this.defPos.x, this.aiAtkPos.y - this.defPos.y);
       if ((lag > 0.22 || err > 0.30) && this.boostCooldown <= 0) {
@@ -283,6 +305,7 @@ export class Engine16x9 {
   // --- PLAYER 1 (LOCAL / HOST) ACTIONS ---
   triggerPlayerAttack(moveId, tuning) {
     if (this.finished || this.mode !== 'level2' || this.onlineRole === 'p2') return false;
+    if (!getEnabledMoveIds(this.mode, tuning).includes(moveId)) return false;
     const def = MOVES_16X9[moveId];
     if (!def) return false;
     if (this.playerMoveCooldown > 0 || this.outgoingMove || this.p2IncomingMove) return false;
@@ -367,7 +390,7 @@ export class Engine16x9 {
   }
 
   triggerBoost(tuning) {
-    if (this.finished || this.incomingMove || this.onlineRole === 'p2') return false;
+    if (this.finished || this.mode !== 'level2' || !tuning.slipBoostEnabled || this.incomingMove || this.onlineRole === 'p2') return false;
     if (this.boostCooldown > 0 || this.playerExhaustTimer > 0) return false;
 
     const cost = 0.22 * tuning.staminaCost;
@@ -389,6 +412,7 @@ export class Engine16x9 {
   // --- PLAYER 2 (ONLINE GUEST) ACTIONS EXECUTED ON HOST ---
   triggerRemoteAttack(moveId, tuning) {
     if (this.finished || this.mode !== 'level2' || this.onlineRole !== 'p1') return false;
+    if (!getEnabledMoveIds(this.mode, tuning).includes(moveId)) return false;
     const def = MOVES_16X9[moveId];
     if (!def) return false;
     if (this.aiMoveCooldown > 0 || this.incomingMove) return false;
@@ -475,7 +499,7 @@ export class Engine16x9 {
   }
 
   triggerRemoteBoost(tuning) {
-    if (this.finished || this.p2IncomingMove || this.onlineRole !== 'p1') return false;
+    if (this.finished || this.mode !== 'level2' || !tuning.slipBoostEnabled || this.p2IncomingMove || this.onlineRole !== 'p1') return false;
     if (this.aiBoostCooldown > 0 || this.aiExhaustTimer > 0) return false;
 
     const cost = 0.22 * tuning.staminaCost;
@@ -585,7 +609,8 @@ export class Engine16x9 {
 
   _triggerAiMove(tuning) {
     if (this.mode !== 'level2' || this.incomingMove || this.aiStamina < 0.25) return;
-    const pool = ['toproll', 'hook', 'hit'];
+    const pool = getEnabledMoveIds(this.mode, tuning);
+    if (pool.length === 0) return;
     const chosenId = pool[Math.floor(Math.random() * pool.length)];
     const def = MOVES_16X9[chosenId];
 
@@ -960,10 +985,8 @@ export class Engine16x9 {
       this.aiStamina = clamp(this.aiStamina + 0.125 * dt, 0, 1);
     }
 
-    // 6. Schritt 2: Verteidigungs-Tasche ("King's Move") Check!
-    // When arm is near defeat (<= -45°), holding defense blob inside the bottom golden pocket
-    // locks the bone structure: brakes incoming arm loss by 72%, draining stamina while held!
-    const kmOn = !!tuning.kingsMoveEnabled;
+    // 6. Schritt 2: Verteidigungs-Tasche ("King's Move") — ONLY active in Ebene 2 when toggled ON!
+    const kmOn = this.mode === 'level2' && !!tuning.kingsMoveEnabled;
     this.kingsPocketAvailable = kmOn && this.armAngle <= -45 && this.playerExhaustTimer <= 0 && this.playerStamina > 0.06;
     const distPocketP1 = Math.hypot(this.defPos.x - KINGS_POCKET.x, this.defPos.y - KINGS_POCKET.y);
     this.kingsMoveActive = this.kingsPocketAvailable && distPocketP1 <= KINGS_POCKET.r;

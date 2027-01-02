@@ -2,11 +2,12 @@ import {
   Engine16x9,
   MODES_16X9,
   DIFFICULTIES_16X9,
-  DEFAULT_TUNING_16X9
-} from './engine16x9.js?v=20270102d';
-import { Renderer16x9 } from './renderer16x9.js?v=20270102e';
-import { sound16x9 } from './sound16x9.js?v=20270102d';
-import { NetClient16x9, generateRoomCode } from './net16x9.js?v=20270102d';
+  DEFAULT_TUNING_16X9,
+  getEnabledMoveIds
+} from './engine16x9.js?v=20270102f';
+import { Renderer16x9 } from './renderer16x9.js?v=20270102f';
+import { sound16x9 } from './sound16x9.js?v=20270102f';
+import { NetClient16x9, generateRoomCode } from './net16x9.js?v=20270102f';
 
 const viewportEl = document.getElementById('viewportRoot');
 const stageCanvas = document.getElementById('stageCanvas');
@@ -64,11 +65,13 @@ const roomStatusText = document.getElementById('roomStatusText');
 const shareInviteBtn = document.getElementById('shareInviteBtn');
 const leaveRoomBtn = document.getElementById('leaveRoomBtn');
 
-const modeQuickBtns = document.querySelectorAll('[data-mode-quick]');
 const modeCards = document.querySelectorAll('[data-mode-card]');
 const diffBtns = document.querySelectorAll('[data-diff]');
 const padModeBtns = document.querySelectorAll('[data-pad-mode]');
 const orientBtns = document.querySelectorAll('[data-orient-mode]');
+const menuModulesBox = document.getElementById('menuModulesBox');
+const drawerModulesBox = document.getElementById('drawerModulesBox');
+const moduleCheckboxes = document.querySelectorAll('[data-mod-key]');
 
 const pauseBtn = document.getElementById('pauseBtn');
 const pauseOverlay = document.getElementById('pauseOverlay');
@@ -83,8 +86,6 @@ const tuningResetBtn = document.getElementById('tuningResetBtn');
 const tuneSoundToggle = document.getElementById('tuneSound');
 const tuneVibToggle = document.getElementById('tuneVib');
 const vibLabel = document.getElementById('vibLabel');
-const dangerGlowToggle = document.getElementById('tuneDangerGlow');
-const kingsMoveToggle = document.getElementById('tuneKingsMove');
 
 // App state
 let playTab = 'solo'; // 'solo' | 'online'
@@ -213,10 +214,11 @@ const net = new NetClient16x9({
           tuning.counterWindow = msg.tuning.counterWindow ?? tuning.counterWindow;
           tuning.armSpeed = msg.tuning.armSpeed ?? tuning.armSpeed;
           tuning.staminaCost = msg.tuning.staminaCost ?? tuning.staminaCost;
-          if (typeof msg.tuning.kingsMoveEnabled === 'boolean') {
-            tuning.kingsMoveEnabled = msg.tuning.kingsMoveEnabled;
+          for (const mk of ['moveToproll', 'moveHook', 'moveHit', 'slipBoostEnabled', 'kingsMoveEnabled', 'dangerRimGlow']) {
+            if (typeof msg.tuning[mk] === 'boolean') tuning[mk] = msg.tuning[mk];
           }
           syncSliders();
+          syncVisibleMoveButtons();
         }
         beginMatchWithCountdown('p2');
       } else if (msg.type === 'snap') {
@@ -247,7 +249,12 @@ function hostLaunchOnlineMatch() {
       counterWindow: tuning.counterWindow,
       armSpeed: tuning.armSpeed,
       staminaCost: tuning.staminaCost,
-      kingsMoveEnabled: tuning.kingsMoveEnabled
+      moveToproll: tuning.moveToproll,
+      moveHook: tuning.moveHook,
+      moveHit: tuning.moveHit,
+      slipBoostEnabled: tuning.slipBoostEnabled,
+      kingsMoveEnabled: tuning.kingsMoveEnabled,
+      dangerRimGlow: tuning.dangerRimGlow
     }
   });
   beginMatchWithCountdown('p1');
@@ -366,13 +373,25 @@ function setPlayTab(tab) {
   onlinePanel.classList.toggle('hidden', playTab !== 'online');
 }
 
+function syncVisibleMoveButtons() {
+  const enabledIds = getEnabledMoveIds(currentMode, tuning);
+  const showAny = enabledIds.length > 0;
+  arcLayer.classList.toggle('hidden', !showAny);
+  attackBtns.forEach((btn) => {
+    btn.classList.toggle('hidden', !enabledIds.includes(btn.dataset.attack));
+  });
+  counterBtns.forEach((btn) => {
+    btn.classList.toggle('hidden', !enabledIds.includes(btn.dataset.counter));
+  });
+  if (menuModulesBox) menuModulesBox.classList.toggle('hidden', currentMode !== 'level2');
+  if (drawerModulesBox) drawerModulesBox.classList.toggle('hidden', currentMode !== 'level2');
+}
+
 function setMode(modeId, restartIfPlaying = false) {
   currentMode = MODES_16X9[modeId] ? modeId : 'level2';
-  const meta = MODES_16X9[currentMode];
 
-  modeQuickBtns.forEach((b) => b.classList.toggle('active', b.dataset.modeQuick === currentMode));
   modeCards.forEach((c) => c.classList.toggle('selected', c.dataset.modeCard === currentMode));
-  arcLayer.classList.toggle('hidden', !meta.hasArcButtons);
+  syncVisibleMoveButtons();
   applyOrientationLayout();
 
   if (net.connected && net.role === 'p1') {
@@ -739,10 +758,21 @@ leaveRoomBtn.addEventListener('click', () => {
 
 orientBtns.forEach((btn) => btn.addEventListener('click', () => setOrientationPref(btn.dataset.orientMode)));
 
-modeQuickBtns.forEach((btn) => btn.addEventListener('click', () => setMode(btn.dataset.modeQuick, isPlaying && !isOnlineMatch)));
 modeCards.forEach((card) => card.addEventListener('click', () => setMode(card.dataset.modeCard, false)));
 diffBtns.forEach((btn) => btn.addEventListener('click', () => setDifficulty(btn.dataset.diff)));
 padModeBtns.forEach((btn) => btn.addEventListener('click', () => setPadMode(btn.dataset.padMode)));
+
+// Sync all Ebene-2 module checkboxes (both in Start Menu & in ⚙️ Settings Drawer!)
+moduleCheckboxes.forEach((cb) => {
+  cb.addEventListener('change', () => {
+    const key = cb.dataset.modKey;
+    tuning[key] = cb.checked;
+    moduleCheckboxes.forEach((other) => {
+      if (other.dataset.modKey === key) other.checked = cb.checked;
+    });
+    syncVisibleMoveButtons();
+  });
+});
 
 startPlayBtn.addEventListener('click', startSoloMatch);
 pauseBtn.addEventListener('click', togglePause);
@@ -821,8 +851,11 @@ function syncSliders() {
       out.textContent = s.fmt(tuning[s.key]);
     }
   }
-  dangerGlowToggle.checked = tuning.dangerRimGlow;
-  if (kingsMoveToggle) kingsMoveToggle.checked = tuning.kingsMoveEnabled;
+  moduleCheckboxes.forEach((cb) => {
+    const key = cb.dataset.modKey;
+    if (key in tuning) cb.checked = !!tuning[key];
+  });
+  syncVisibleMoveButtons();
   setPadMode(tuning.padMode);
 }
 
@@ -832,16 +865,6 @@ for (const s of sliderSpecs) {
   el.addEventListener('input', () => {
     tuning[s.key] = parseFloat(el.value);
     out.textContent = s.fmt(tuning[s.key]);
-  });
-}
-
-dangerGlowToggle.addEventListener('change', () => {
-  tuning.dangerRimGlow = dangerGlowToggle.checked;
-});
-
-if (kingsMoveToggle) {
-  kingsMoveToggle.addEventListener('change', () => {
-    tuning.kingsMoveEnabled = kingsMoveToggle.checked;
   });
 }
 

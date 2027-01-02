@@ -477,6 +477,58 @@ html, body {
   border: 1px solid rgba(255, 255, 255, 0.10);
 }
 
+.menu-modules-box,
+.drawer-modules-box {
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(56, 189, 248, 0.24);
+  border-radius: 12px;
+  padding: 8px 10px;
+  margin-bottom: 10px;
+}
+
+.menu-modules-head {
+  font-size: 11px;
+  font-weight: 800;
+  color: #bae6fd;
+  margin-bottom: 6px;
+}
+
+.module-chip-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 5px;
+}
+
+.mod-chip {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 6px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(7, 11, 20, 0.72);
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #e2e8f0;
+  cursor: pointer;
+}
+
+.mod-chip input {
+  margin: 0;
+  accent-color: #38bdf8;
+}
+
+.mod-chip.cyan { border-color: rgba(56, 189, 248, 0.5); }
+.mod-chip.purple { border-color: rgba(192, 132, 252, 0.5); }
+.mod-chip.gold { border-color: rgba(251, 191, 36, 0.5); }
+
+.menu-modules-note {
+  margin-top: 6px;
+  font-size: 10.5px;
+  color: var(--muted);
+  line-height: 1.35;
+}
+
 /* Layer 4: Wild-Rift Floating Liquid-Glass Arc Buttons (Ebene 2 only) */
 .arc-layer {
   position: absolute;
