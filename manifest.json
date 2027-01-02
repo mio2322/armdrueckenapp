@@ -4,7 +4,7 @@
   "description": "Two-Thumb 16:9 Arm Wrestling Action-Manga × Liquid Glass Demo",
   "start_url": "./demo-16x9.html",
   "display": "fullscreen",
-  "orientation": "landscape",
+  "orientation": "any",
   "background_color": "#070a12",
   "theme_color": "#070a12",
   "icons": [

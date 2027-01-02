@@ -8,6 +8,7 @@ import { Renderer16x9 } from './renderer16x9.js';
 import { sound16x9 } from './sound16x9.js';
 import { NetClient16x9, generateRoomCode } from './net16x9.js';
 
+const viewportEl = document.getElementById('viewportRoot');
 const stageCanvas = document.getElementById('stageCanvas');
 const handCanvas = document.getElementById('handCanvas');
 const bgScene = document.getElementById('bgScene');
@@ -40,8 +41,6 @@ const counterBtns = [
 ];
 
 // Overlays & controls
-const rotateOverlay = document.getElementById('rotateOverlay');
-const rotateOverrideBtn = document.getElementById('rotateOverrideBtn');
 const startOverlay = document.getElementById('startOverlay');
 const resultOverlay = document.getElementById('resultOverlay');
 const resultTitle = document.getElementById('resultTitle');
@@ -69,6 +68,7 @@ const modeQuickBtns = document.querySelectorAll('[data-mode-quick]');
 const modeCards = document.querySelectorAll('[data-mode-card]');
 const diffBtns = document.querySelectorAll('[data-diff]');
 const padModeBtns = document.querySelectorAll('[data-pad-mode]');
+const orientBtns = document.querySelectorAll('[data-orient-mode]');
 
 const soundBtn = document.getElementById('soundBtn');
 const vibBtn = document.getElementById('vibBtn');
@@ -85,7 +85,7 @@ let currentMode = 'level2';
 let currentDifficulty = 'normal';
 let isPlaying = false;
 let isOnlineMatch = false;
-let ignorePortraitWarning = false;
+let orientationPref = 'auto'; // 'auto' | 'portrait' | 'landscape'
 let tuning = { ...DEFAULT_TUNING_16X9 };
 let lastNetSendMs = 0;
 let rematchWaitingLocal = false;
@@ -309,15 +309,34 @@ function positionArcButtons() {
   });
 }
 
-function checkOrientation() {
-  const isPortrait = window.innerHeight > window.innerWidth * 1.04;
-  rotateOverlay.classList.toggle('hidden', !isPortrait || ignorePortraitWarning);
+function applyOrientationLayout() {
+  const autoPortrait = window.innerHeight > window.innerWidth * 1.03;
+  const usePortrait =
+    orientationPref === 'portrait' ? true : orientationPref === 'landscape' ? false : autoPortrait;
+
+  viewportEl.classList.toggle('portrait-mode', usePortrait);
+  viewportEl.classList.toggle('forced-portrait-frame', orientationPref === 'portrait' && window.innerWidth > 520);
+
+  const layout = renderer.resize(usePortrait ? 'portrait' : 'landscape');
+  if (usePortrait && layout.stageBottom > 0) {
+    const sb = `${Math.round(layout.stageBottom)}px`;
+    bgScene.style.height = sb;
+    viewportEl.style.setProperty('--stage-bottom', sb);
+  } else {
+    bgScene.style.height = '';
+    viewportEl.style.removeProperty('--stage-bottom');
+  }
+  positionArcButtons();
 }
 
 function handleResize() {
-  renderer.resize();
-  positionArcButtons();
-  checkOrientation();
+  applyOrientationLayout();
+}
+
+function setOrientationPref(pref) {
+  orientationPref = ['auto', 'portrait', 'landscape'].includes(pref) ? pref : 'auto';
+  orientBtns.forEach((b) => b.classList.toggle('active', b.dataset.orientMode === orientationPref));
+  applyOrientationLayout();
 }
 
 function setPlayTab(tab) {
@@ -664,11 +683,7 @@ leaveRoomBtn.addEventListener('click', () => {
   }
 });
 
-rotateOverrideBtn.addEventListener('click', () => {
-  ignorePortraitWarning = true;
-  checkOrientation();
-  handleResize();
-});
+orientBtns.forEach((btn) => btn.addEventListener('click', () => setOrientationPref(btn.dataset.orientMode)));
 
 modeQuickBtns.forEach((btn) => btn.addEventListener('click', () => setMode(btn.dataset.modeQuick, isPlaying && !isOnlineMatch)));
 modeCards.forEach((card) => card.addEventListener('click', () => setMode(card.dataset.modeCard, false)));

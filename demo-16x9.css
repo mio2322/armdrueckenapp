@@ -34,7 +34,90 @@ html, body {
   width: 100vw;
   height: 100dvh;
   overflow: hidden;
-  background: #070a12;
+  background: radial-gradient(circle at 50% 65%, #11192e 0%, #070a12 72%);
+  margin: 0 auto;
+}
+
+/* Optional centered 9:16 phone preview frame when forcing Portrait on desktop */
+.viewport-16x9.forced-portrait-frame {
+  max-width: 440px;
+  border-left: 1px solid rgba(255, 255, 255, 0.14);
+  border-right: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: 0 0 60px rgba(0, 0, 0, 0.85);
+}
+
+/* Portrait (9:16) Top Fight Stage overrides */
+.viewport-16x9.portrait-mode .bg-scene {
+  bottom: auto;
+  height: 34dvh;
+  background-position: center 40%;
+}
+
+.viewport-16x9.portrait-mode .bg-scene::after {
+  background:
+    linear-gradient(180deg, rgba(5, 8, 16, 0.56) 0%, rgba(5, 8, 16, 0) 30%, rgba(5, 8, 16, 0) 76%, rgba(7, 10, 18, 0.96) 100%);
+}
+
+.viewport-16x9.portrait-mode .sf-hud {
+  padding: max(6px, env(safe-area-inset-top, 6px)) 8px 0 8px;
+  gap: 6px;
+}
+
+.viewport-16x9.portrait-mode .portrait-frame {
+  width: 36px;
+  height: 36px;
+  border-radius: 8px;
+}
+
+.viewport-16x9.portrait-mode .flag-chip {
+  font-size: 10px;
+  padding: 1px 3px;
+}
+
+.viewport-16x9.portrait-mode .hud-name-row {
+  font-size: 10px;
+}
+
+.viewport-16x9.portrait-mode .stamina-track {
+  height: 10px;
+  border-width: 1.5px;
+}
+
+.viewport-16x9.portrait-mode .angle-gauge-wrap {
+  width: 96px;
+  height: 20px;
+}
+
+.viewport-16x9.portrait-mode .gauge-needle {
+  height: 20px;
+  width: 3px;
+}
+
+.viewport-16x9.portrait-mode .hand-box {
+  width: 90px;
+  height: 62px;
+  border-width: 2px;
+}
+
+.viewport-16x9.portrait-mode .util-strip {
+  position: absolute;
+  top: calc(var(--stage-bottom, 34dvh) - 28px);
+  right: 8px;
+  gap: 4px;
+  margin-top: 0;
+  z-index: 25;
+}
+
+.viewport-16x9.portrait-mode .mini-btn {
+  height: 22px;
+  min-width: 22px;
+  font-size: 11px;
+  padding: 0 4px;
+}
+
+.viewport-16x9.portrait-mode .mode-pill {
+  font-size: 9.5px;
+  padding: 2px 6px;
 }
 
 /* Layer 1: Clean 16:9 Action-Manga Tournament Background */

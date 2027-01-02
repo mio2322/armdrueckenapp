@@ -13,7 +13,7 @@
   <link rel="stylesheet" href="./demo-16x9.css" />
 </head>
 <body>
-  <div class="viewport-16x9">
+  <div id="viewportRoot" class="viewport-16x9">
     <!-- Layer 1: Clean 16:9 Action-Manga Tournament Background -->
     <div id="bgScene" class="bg-scene"></div>
 
@@ -176,6 +176,14 @@
           <button class="diff-btn" data-pad-mode="relative">Relativ-Touchpad</button>
         </div>
       </div>
+      <div class="slider-row">
+        <div class="slider-label"><span>Ausrichtung (Hochkant / Quer)</span></div>
+        <div class="diff-row" style="grid-template-columns:1fr 1fr 1fr;margin-bottom:4px;">
+          <button class="diff-btn active" data-orient-mode="auto">Auto</button>
+          <button class="diff-btn" data-orient-mode="portrait">Hochkant</button>
+          <button class="diff-btn" data-orient-mode="landscape">Quer</button>
+        </div>
+      </div>
       <label class="toggle-row">
         <span>Richtungs-Glühen bei Gefahr (rechts)</span>
         <input id="tuneDangerGlow" type="checkbox" checked />
@@ -187,16 +195,6 @@
       </div>
       <button id="tuningResetBtn" class="secondary-btn" style="margin-top:0;padding:7px;">Standardwerte</button>
     </aside>
-
-    <!-- Portrait Orientation Guard Overlay -->
-    <div id="rotateOverlay" class="overlay hidden">
-      <div class="modal-card" style="max-width:340px;text-align:center;">
-        <div class="rotate-icon">📱↻</div>
-        <h2 class="modal-title">Bitte Handy drehen</h2>
-        <p class="modal-sub">Die Turnier-Demo ist fürs 16:9-Querformat gebaut (wie Street Fighter / Wild Rift).</p>
-        <button id="rotateOverrideBtn" class="secondary-btn">Trotzdem testen</button>
-      </div>
-    </div>
 
     <!-- Online Countdown Overlay -->
     <div id="countdownOverlay" class="countdown-overlay hidden">

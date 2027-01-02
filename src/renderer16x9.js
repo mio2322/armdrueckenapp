@@ -14,8 +14,11 @@ export class Renderer16x9 {
     this.width = 960;
     this.height = 540;
     this.dpr = Math.min(window.devicePixelRatio || 1, 2);
+    this.isPortrait = false;
 
     this.layout = {
+      isPortrait: false,
+      stageBottom: 0,
       leftPad: { cx: 100, cy: 400, r: 64 },
       rightPad: { cx: 860, cy: 400, r: 64 },
       leftView: { cx: 360, cy: 400, r: 78 },
@@ -25,22 +28,26 @@ export class Renderer16x9 {
     };
   }
 
-  resize() {
+  resize(forceOrientation = 'auto') {
     this.dpr = Math.min(window.devicePixelRatio || 1, 2);
 
     const sRect = this.stageCanvas.getBoundingClientRect();
-    this.width = Math.max(320, Math.floor(sRect.width));
+    this.width = Math.max(280, Math.floor(sRect.width));
     this.height = Math.max(220, Math.floor(sRect.height));
     this.stageCanvas.width = Math.floor(this.width * this.dpr);
     this.stageCanvas.height = Math.floor(this.height * this.dpr);
     this.sctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
 
     const hRect = this.handCanvas.getBoundingClientRect();
-    this.handW = Math.max(96, Math.floor(hRect.width));
-    this.handH = Math.max(72, Math.floor(hRect.height));
+    this.handW = Math.max(82, Math.floor(hRect.width));
+    this.handH = Math.max(58, Math.floor(hRect.height));
     this.handCanvas.width = Math.floor(this.handW * this.dpr);
     this.handCanvas.height = Math.floor(this.handH * this.dpr);
     this.hctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+
+    if (forceOrientation === 'portrait') this.isPortrait = true;
+    else if (forceOrientation === 'landscape') this.isPortrait = false;
+    else this.isPortrait = this.height > this.width * 1.03;
 
     this._computeLayout();
     return this.layout;
@@ -49,19 +56,49 @@ export class Renderer16x9 {
   _computeLayout() {
     const w = this.width;
     const h = this.height;
-    const minDim = Math.min(w, h);
 
-    // 4-circle landscape layout:
-    // [Outer Left Thumb Pad] --- [Center-Left Sight] [Center-Right Sight] --- [Outer Right Thumb Pad]
-    // Outer pads are compact for blind thumb steering; center sight circles are larger & 100% finger-free!
+    if (this.isPortrait) {
+      // --- PORTRAIT (9:16) 3-ZONE STACK ---
+      // Zone 1 (Top ~34%): 100% unobstructed 16:9 Fight Stage
+      // Zone 2 (Middle): 2 large finger-free Sight Circles side-by-side
+      // Zone 3 (Bottom): 3+3 Buttons neatly arched above 2 comfortable Thumb Pads
+      const stageBottom = clamp(h * 0.34, 178, 295);
+      const deckH = h - stageBottom;
+      const bottomPad = clamp(h * 0.03, 14, 28);
+
+      const viewR = clamp(Math.min(w * 0.212, deckH * 0.19), 50, 92);
+      const padR = clamp(Math.min(w * 0.212, deckH * 0.185), 48, 88);
+
+      const leftX = w * 0.265;
+      const rightX = w * 0.735;
+
+      const viewCy = stageBottom + 22 + viewR;
+      const padCy = h - bottomPad - padR;
+
+      const btnSize = clamp(Math.round(Math.min(w * 0.115, deckH * 0.095)), 38, 48);
+
+      this.layout = {
+        isPortrait: true,
+        stageBottom,
+        leftView: { cx: leftX, cy: viewCy, r: viewR },
+        rightView: { cx: rightX, cy: viewCy, r: viewR },
+        leftPad: { cx: leftX, cy: padCy, r: padR },
+        rightPad: { cx: rightX, cy: padCy, r: padR },
+        btnSize,
+        gapPx: 14
+      };
+      return;
+    }
+
+    // --- LANDSCAPE (16:9) 4-CIRCLE HORIZONTAL LAYOUT ---
+    const minDim = Math.min(w, h);
     const edgePadX = clamp(w * 0.022, 10, 26);
     const bottomPadY = clamp(h * 0.042, 10, 24);
     const centerGap = clamp(w * 0.022, 12, 26);
     const sideGap = clamp(w * 0.026, 14, 34);
 
-    // Solve radii so 2*padR + 2*viewR + gaps fit comfortably across width
     const usableHalfW = w / 2 - edgePadX - centerGap / 2 - sideGap;
-    const ratioViewToPad = 1.12; // center sight circles slightly bigger than outer pads!
+    const ratioViewToPad = 1.12;
     const maxPadRByW = usableHalfW / (2 * (1 + ratioViewToPad));
     const maxPadRByH = h * 0.195;
     const padR = clamp(Math.min(maxPadRByW, maxPadRByH), 46, 86);
@@ -75,11 +112,12 @@ export class Renderer16x9 {
     const rightViewCx = w / 2 + centerGap / 2 + viewR;
     const viewCy = h - bottomPadY - viewR;
 
-    // 3+3 buttons tightly arched ABOVE the outer pads (taking ZERO center space!)
     const btnSize = clamp(Math.round(minDim * 0.106), 40, 52);
     const gapPx = clamp(Math.round(minDim * 0.032), 14, 18);
 
     this.layout = {
+      isPortrait: false,
+      stageBottom: 0,
       leftPad: { cx: leftPadCx, cy: padCy, r: padR },
       rightPad: { cx: rightPadCx, cy: padCy, r: padR },
       leftView: { cx: leftViewCx, cy: viewCy, r: viewR },
@@ -89,17 +127,38 @@ export class Renderer16x9 {
     };
   }
 
-  // Exact pixel positions for the 3+3 mirrored buttons tightly ABOVE the outer thumb pads!
-  // Zero intrusion into the center space between pads!
+  // Exact pixel positions for the 3+3 mirrored buttons (both Portrait & Landscape!)
   getArcButtonPositions() {
-    const { leftPad, rightPad, btnSize, gapPx } = this.layout;
-    const orbitR = leftPad.r + gapPx + btnSize * 0.5;
-    const halfBtn = btnSize * 0.5 + 6;
-    const topSafeY = Math.max(70, this.height * 0.19);
+    const { isPortrait, leftPad, rightPad, leftView, btnSize, gapPx } = this.layout;
+    const halfBtn = btnSize * 0.5 + 4;
 
-    // Compact fan tightly above each outer pad:
-    // Left pad: angled from top-left (-114 deg) across top (-82 deg) to slight top-inner (-50 deg)
-    // Right pad: exact mirror from top-right (-66 deg) across top (-98 deg) to slight top-inner (-130 deg)
+    if (isPortrait) {
+      // Neatly arched row tucked right in the clean band between Sight Circles & Thumb Pads!
+      const viewBottom = leftView.cy + leftView.r;
+      const padTop = leftPad.cy - leftPad.r;
+      const midY = (viewBottom + padTop) * 0.5;
+      const dxSpread = clamp(btnSize * 1.12, 44, 58);
+      const archLift = clamp(btnSize * 0.18, 6, 10);
+
+      const leftBtns = [
+        { x: clamp(leftPad.cx - dxSpread, halfBtn, this.width / 2 - halfBtn), y: midY + archLift },
+        { x: clamp(leftPad.cx, halfBtn, this.width / 2 - halfBtn), y: midY - archLift },
+        { x: clamp(leftPad.cx + dxSpread, halfBtn, this.width / 2 - halfBtn), y: midY + archLift }
+      ];
+
+      // Mirrored right side: Cyan (J) on outer-right, Purple (K) center, Gold (L) inner-left (or left-to-right matching 1-2-3!)
+      const rightBtns = [
+        { x: clamp(rightPad.cx - dxSpread, this.width / 2 + halfBtn, this.width - halfBtn), y: midY + archLift },
+        { x: clamp(rightPad.cx, this.width / 2 + halfBtn, this.width - halfBtn), y: midY - archLift },
+        { x: clamp(rightPad.cx + dxSpread, this.width / 2 + halfBtn, this.width - halfBtn), y: midY + archLift }
+      ];
+
+      return { leftBtns, rightBtns, btnSize };
+    }
+
+    // Landscape: tightly arched ABOVE each outer pad (zero center space stolen)
+    const orbitR = leftPad.r + gapPx + btnSize * 0.5;
+    const topSafeY = Math.max(70, this.height * 0.19);
     const leftAnglesDeg = [-112, -80, -48];
     const rightAnglesDeg = [-68, -100, -132];
 
@@ -122,15 +181,13 @@ export class Renderer16x9 {
     return { leftBtns, rightBtns, btnSize };
   }
 
-  // Hit-test outer steering pads (with generous forgiving radius)
   hitTestPad(px, py) {
     const { leftPad, rightPad } = this.layout;
-    if (Math.hypot(px - leftPad.cx, py - leftPad.cy) <= leftPad.r * 1.25) return 'left';
-    if (Math.hypot(px - rightPad.cx, py - rightPad.cy) <= rightPad.r * 1.25) return 'right';
+    if (Math.hypot(px - leftPad.cx, py - leftPad.cy) <= leftPad.r * 1.28) return 'left';
+    if (Math.hypot(px - rightPad.cx, py - rightPad.cy) <= rightPad.r * 1.28) return 'right';
     return null;
   }
 
-  // Convert outer pad screen coordinates to normalized -1..1 coordinates
   screenToPad(side, px, py) {
     const pad = side === 'left' ? this.layout.leftPad : this.layout.rightPad;
     return {
@@ -139,7 +196,6 @@ export class Renderer16x9 {
     };
   }
 
-  // Desktop convenience: allow steering directly on center view circle with mouse too
   screenToView(side, px, py) {
     const view = side === 'left' ? this.layout.leftView : this.layout.rightView;
     return {
@@ -153,7 +209,6 @@ export class Renderer16x9 {
     this._renderHandPanel(engine);
   }
 
-  // --- MAIN STAGE CANVAS ---
   _renderStage(engine, pointers, tuning) {
     const ctx = this.sctx;
     const w = this.width;
@@ -167,46 +222,62 @@ export class Renderer16x9 {
       ctx.translate((Math.random() - 0.5) * engine.shake, (Math.random() - 0.5) * engine.shake);
     }
 
+    // In Portrait: subtle sleek divider glow separating the 16:9 Fight Stage from the Control Deck
+    if (this.layout.isPortrait) {
+      const yLine = this.layout.stageBottom;
+      const divGrad = ctx.createLinearGradient(0, yLine, w, yLine);
+      divGrad.addColorStop(0, 'rgba(56, 189, 248, 0.15)');
+      divGrad.addColorStop(0.5, 'rgba(255, 255, 255, 0.35)');
+      divGrad.addColorStop(1, 'rgba(239, 68, 68, 0.15)');
+      ctx.fillStyle = divGrad;
+      ctx.fillRect(0, yLine - 1, w, 2);
+    }
+
     // 1. Manga Speedlines on big impacts / finishes
     if (engine.speedlinesTimer > 0) {
       this._drawMangaSpeedlines(ctx, w, h, engine.speedlinesTimer, engine.speedlinesColor);
     }
 
-    // 2. Subtle link bridges from outer steering pads -> finger-free center sight circles
+    // 2. Connector lines between Thumb Pads & Finger-Free Sight Circles
     this._drawPadToViewLinks(ctx);
 
-    // 3. Outer Thumb Steering Pads (minimal, clean, blind-friendly)
+    // 3. Thumb Steering Pads
     this._drawOuterPad(ctx, 'left', pointers.left, engine, tuning);
     this._drawOuterPad(ctx, 'right', pointers.right, engine, tuning);
 
-    // 4. Center Finger-Free Sight Circles (100% clear visibility!)
+    // 4. Finger-Free Sight Circles
     this._drawLeftSightCircle(ctx, engine, t);
     this._drawRightSightCircle(ctx, engine, t, tuning);
 
-    // 5. Ripples, Particles & Floating Callouts (anchored on sight circles!)
+    // 5. Ripples, Particles & Floating Callouts
     this._drawEffects(ctx, engine);
 
     ctx.restore();
   }
 
   _drawPadToViewLinks(ctx) {
-    const { leftPad, rightPad, leftView, rightView } = this.layout;
+    const { isPortrait, leftPad, rightPad, leftView, rightView } = this.layout;
     ctx.save();
-    ctx.strokeStyle = 'rgba(148, 163, 184, 0.28)';
-    ctx.lineWidth = 1.5;
+    ctx.strokeStyle = 'rgba(148, 163, 184, 0.24)';
+    ctx.lineWidth = 1.4;
     ctx.setLineDash([4, 4]);
 
-    // Left Pad -> Left View
-    ctx.beginPath();
-    ctx.moveTo(leftPad.cx + leftPad.r + 3, leftPad.cy);
-    ctx.lineTo(leftView.cx - leftView.r - 3, leftView.cy);
-    ctx.stroke();
-
-    // Right Pad -> Right View
-    ctx.beginPath();
-    ctx.moveTo(rightPad.cx - rightPad.r - 3, rightPad.cy);
-    ctx.lineTo(rightView.cx + rightView.r + 3, rightView.cy);
-    ctx.stroke();
+    if (isPortrait) {
+      // Vertical connector from bottom Thumb Pads straight UP to Sight Circles
+      ctx.beginPath();
+      ctx.moveTo(leftPad.cx, leftPad.cy - leftPad.r - 4);
+      ctx.lineTo(leftView.cx, leftView.cy + leftView.r + 4);
+      ctx.moveTo(rightPad.cx, rightPad.cy - rightPad.r - 4);
+      ctx.lineTo(rightView.cx, rightView.cy + rightView.r + 4);
+      ctx.stroke();
+    } else {
+      ctx.beginPath();
+      ctx.moveTo(leftPad.cx + leftPad.r + 3, leftPad.cy);
+      ctx.lineTo(leftView.cx - leftView.r - 3, leftView.cy);
+      ctx.moveTo(rightPad.cx - rightPad.r - 3, rightPad.cy);
+      ctx.lineTo(rightView.cx + rightView.r + 3, rightView.cy);
+      ctx.stroke();
+    }
 
     ctx.setLineDash([]);
     ctx.restore();
@@ -218,10 +289,9 @@ export class Renderer16x9 {
     const accent = isLeft ? '#38bdf8' : '#f87171';
 
     ctx.save();
-    // Subtle translucent joystick pad
     const bg = ctx.createRadialGradient(pad.cx, pad.cy, 4, pad.cx, pad.cy, pad.r);
-    bg.addColorStop(0, ptr.active ? (isLeft ? 'rgba(56,189,248,0.16)' : 'rgba(248,113,113,0.16)') : 'rgba(15,23,42,0.42)');
-    bg.addColorStop(1, 'rgba(7,11,20,0.68)');
+    bg.addColorStop(0, ptr.active ? (isLeft ? 'rgba(56,189,248,0.18)' : 'rgba(248,113,113,0.18)') : 'rgba(15,23,42,0.48)');
+    bg.addColorStop(1, 'rgba(7,11,20,0.74)');
     ctx.beginPath();
     ctx.arc(pad.cx, pad.cy, pad.r, 0, Math.PI * 2);
     ctx.fillStyle = bg;
@@ -231,17 +301,16 @@ export class Renderer16x9 {
     ctx.strokeStyle = ptr.active ? accent : 'rgba(255, 255, 255, 0.24)';
     ctx.stroke();
 
-    // Crosshair guides inside pad so thumb feels center blind
+    // Crosshair
     ctx.beginPath();
     ctx.moveTo(pad.cx - pad.r * 0.32, pad.cy);
     ctx.lineTo(pad.cx + pad.r * 0.32, pad.cy);
     ctx.moveTo(pad.cx, pad.cy - pad.r * 0.32);
     ctx.lineTo(pad.cx, pad.cy + pad.r * 0.32);
-    ctx.strokeStyle = 'rgba(255,255,255,0.12)';
+    ctx.strokeStyle = 'rgba(255,255,255,0.13)';
     ctx.lineWidth = 1.2;
     ctx.stroke();
 
-    // Current thumb puck indicator inside outer pad
     const targetPos = isLeft ? engine.atkTarget : engine.defTarget;
     const tx = pad.cx + targetPos.x * (pad.r * 0.82);
     const ty = pad.cy + targetPos.y * (pad.r * 0.82);
@@ -249,14 +318,13 @@ export class Renderer16x9 {
     ctx.beginPath();
     ctx.arc(tx, ty, clamp(pad.r * 0.26, 12, 20), 0, Math.PI * 2);
     ctx.fillStyle = ptr.active
-      ? (isLeft ? 'rgba(56,189,248,0.34)' : 'rgba(248,113,113,0.34)')
+      ? (isLeft ? 'rgba(56,189,248,0.36)' : 'rgba(248,113,113,0.36)')
       : 'rgba(255,255,255,0.10)';
     ctx.fill();
     ctx.lineWidth = 1.5;
     ctx.strokeStyle = ptr.active ? accent : 'rgba(255,255,255,0.30)';
     ctx.stroke();
 
-    // Subtle tiny label at bottom of pad
     ctx.font = '700 9.5px system-ui, sans-serif';
     ctx.fillStyle = 'rgba(226, 232, 240, 0.58)';
     ctx.textAlign = 'center';
@@ -270,24 +338,21 @@ export class Renderer16x9 {
     const { cx, cy, r } = this.layout.leftView;
     ctx.save();
 
-    // High-contrast dark Liquid-Glass Sight Circle (100% finger-free!)
     const bg = ctx.createRadialGradient(cx - r * 0.2, cy - r * 0.25, r * 0.08, cx, cy, r);
-    bg.addColorStop(0, 'rgba(24, 44, 72, 0.56)');
-    bg.addColorStop(0.72, 'rgba(6, 12, 22, 0.82)');
-    bg.addColorStop(1, 'rgba(4, 8, 16, 0.90)');
+    bg.addColorStop(0, 'rgba(24, 44, 72, 0.58)');
+    bg.addColorStop(0.72, 'rgba(6, 12, 22, 0.84)');
+    bg.addColorStop(1, 'rgba(4, 8, 16, 0.92)');
     ctx.beginPath();
     ctx.arc(cx, cy, r, 0, Math.PI * 2);
     ctx.fillStyle = bg;
     ctx.fill();
 
-    // Crisp rim
     ctx.lineWidth = 2.2;
     ctx.strokeStyle = engine.aiGlueTimer > 0
       ? 'rgba(192, 132, 252, 0.90)'
-      : 'rgba(125, 211, 252, 0.58)';
+      : 'rgba(125, 211, 252, 0.62)';
     ctx.stroke();
 
-    // Specular glass highlight arc
     ctx.beginPath();
     ctx.arc(cx, cy, r - 3, Math.PI * 1.12, Math.PI * 1.48);
     ctx.strokeStyle = 'rgba(255, 255, 255, 0.28)';
@@ -295,21 +360,20 @@ export class Renderer16x9 {
     ctx.lineCap = 'round';
     ctx.stroke();
 
-    // Center Atem-Kern (Stamina recovery zone)
+    // Atem-Kern
     const kernR = r * 0.33;
     ctx.beginPath();
     ctx.arc(cx, cy, kernR, 0, Math.PI * 2);
     ctx.fillStyle = engine.inAtemKern ? 'rgba(52, 211, 153, 0.18)' : 'rgba(255, 255, 255, 0.03)';
     ctx.fill();
     ctx.setLineDash([4, 4]);
-    ctx.strokeStyle = engine.inAtemKern ? 'rgba(52, 211, 153, 0.70)' : 'rgba(255, 255, 255, 0.16)';
+    ctx.strokeStyle = engine.inAtemKern ? 'rgba(52, 211, 153, 0.72)' : 'rgba(255, 255, 255, 0.16)';
     ctx.lineWidth = 1.2;
     ctx.stroke();
     ctx.setLineDash([]);
 
-    // Label above sight circle
     ctx.font = '800 10px system-ui, sans-serif';
-    ctx.fillStyle = 'rgba(186, 230, 253, 0.90)';
+    ctx.fillStyle = 'rgba(186, 230, 253, 0.92)';
     ctx.textAlign = 'center';
     ctx.fillText('ANGRIFF', cx, cy - r - 6);
 
@@ -318,7 +382,6 @@ export class Renderer16x9 {
     const edx = cx + engine.aiDefPos.x * r;
     const edy = cy + engine.aiDefPos.y * r;
 
-    // Outgoing player move telegraph ring
     if (engine.outgoingMove) {
       const def = MOVES_16X9[engine.outgoingMove.type];
       const frac = clamp(engine.outgoingMove.timer / engine.outgoingMove.duration, 0, 1);
@@ -329,7 +392,6 @@ export class Renderer16x9 {
       ctx.stroke();
     }
 
-    // Cyan Attack Orb
     const orbGlow = ctx.createRadialGradient(ax, ay, 2, ax, ay, r * 0.34);
     orbGlow.addColorStop(0, 'rgba(224, 242, 254, 1)');
     orbGlow.addColorStop(0.38, 'rgba(56, 189, 248, 0.74)');
@@ -344,7 +406,6 @@ export class Renderer16x9 {
     ctx.fillStyle = '#e0f2fe';
     ctx.fill();
 
-    // AI Defender Blob
     const aiMode = engine.aiGlueTimer > 0 ? 'glue' : 'enemy';
     this._drawLiquidBlob(ctx, edx, edy, clamp(r * 0.23, 15, 24), engine.aiDefVel.x * 5, engine.aiDefVel.y * 5, t, aiMode);
 
@@ -355,11 +416,10 @@ export class Renderer16x9 {
     const { cx, cy, r } = this.layout.rightView;
     ctx.save();
 
-    // High-contrast dark Liquid-Glass Sight Circle (100% finger-free red dot tracking!)
     const bg = ctx.createRadialGradient(cx - r * 0.2, cy - r * 0.25, r * 0.08, cx, cy, r);
-    bg.addColorStop(0, engine.incomingMove ? 'rgba(68, 18, 28, 0.68)' : 'rgba(20, 26, 40, 0.62)');
-    bg.addColorStop(0.72, 'rgba(6, 10, 18, 0.86)');
-    bg.addColorStop(1, 'rgba(3, 6, 12, 0.92)');
+    bg.addColorStop(0, engine.incomingMove ? 'rgba(68, 18, 28, 0.68)' : 'rgba(20, 26, 40, 0.64)');
+    bg.addColorStop(0.72, 'rgba(6, 10, 18, 0.88)');
+    bg.addColorStop(1, 'rgba(3, 6, 12, 0.94)');
     ctx.beginPath();
     ctx.arc(cx, cy, r, 0, Math.PI * 2);
     ctx.fillStyle = bg;
@@ -371,10 +431,9 @@ export class Renderer16x9 {
       ? incomingDef.color
       : engine.playerGlueTimer > 0
         ? 'rgba(192, 132, 252, 0.90)'
-        : 'rgba(248, 113, 113, 0.56)';
+        : 'rgba(248, 113, 113, 0.58)';
     ctx.stroke();
 
-    // Directional Red Panic Rim Glow pointing toward red dot when gap grows!
     if (tuning.dangerRimGlow && engine.dangerIntensity > 0.06) {
       const span = 0.75 + engine.dangerIntensity * 0.55;
       const a0 = engine.dangerAngle - span;
@@ -392,7 +451,6 @@ export class Renderer16x9 {
       ctx.restore();
     }
 
-    // Specular highlight
     ctx.beginPath();
     ctx.arc(cx, cy, r - 3, Math.PI * 1.12, Math.PI * 1.48);
     ctx.strokeStyle = 'rgba(255, 255, 255, 0.26)';
@@ -400,9 +458,8 @@ export class Renderer16x9 {
     ctx.lineCap = 'round';
     ctx.stroke();
 
-    // Label above sight circle
     ctx.font = '800 10px system-ui, sans-serif';
-    ctx.fillStyle = incomingDef ? incomingDef.color : 'rgba(254, 202, 202, 0.92)';
+    ctx.fillStyle = incomingDef ? incomingDef.color : 'rgba(254, 202, 202, 0.94)';
     ctx.textAlign = 'center';
     ctx.fillText(incomingDef ? `KONTER: ${incomingDef.name.toUpperCase()}!` : 'VERFOLGEN', cx, cy - r - 6);
 
@@ -411,7 +468,6 @@ export class Renderer16x9 {
     const dx = cx + engine.defPos.x * r;
     const dy = cy + engine.defPos.y * r;
 
-    // Tension line when trailing
     const dist = Math.hypot(dx - rx, dy - ry);
     if (dist > r * 0.34) {
       ctx.beginPath();
@@ -424,7 +480,6 @@ export class Renderer16x9 {
       ctx.setLineDash([]);
     }
 
-    // Closing colored QTE Ring around red dot
     if (engine.incomingMove && incomingDef) {
       const frac = clamp(engine.incomingMove.timer / engine.incomingMove.duration, 0, 1);
       const ringR = 12 + frac * (r * 0.65);
@@ -438,7 +493,6 @@ export class Renderer16x9 {
       ctx.shadowBlur = 0;
     }
 
-    // Glowing RED Enemy Dot BEHIND the translucent Liquid-Glass blob!
     const redGlow = ctx.createRadialGradient(rx, ry, 2, rx, ry, 22);
     redGlow.addColorStop(0, 'rgba(255, 90, 90, 1)');
     redGlow.addColorStop(0.45, 'rgba(239, 68, 68, 0.55)');
@@ -457,7 +511,6 @@ export class Renderer16x9 {
     ctx.fillStyle = 'rgba(255, 226, 226, 0.92)';
     ctx.fill();
 
-    // Player's Translucent Liquid-Glass Defense Blob ON TOP (100% unobstructed!)
     const blobR = clamp(r * 0.27, 18, 29);
     const mode = engine.playerBoostTimer > 0
       ? 'boost'
@@ -472,23 +525,23 @@ export class Renderer16x9 {
   _drawMangaSpeedlines(ctx, w, h, timer, accentColor) {
     const alpha = clamp(timer / 0.25, 0, 1);
     const cx = w / 2;
-    const cy = h * 0.45;
+    const cy = this.layout.isPortrait ? this.layout.stageBottom * 0.55 : h * 0.45;
     const maxR = Math.hypot(w, h) * 0.62;
-    const innerR = Math.min(w, h) * 0.30;
+    const innerR = Math.min(w, h) * 0.28;
 
     ctx.save();
     ctx.translate(cx, cy);
-    const count = 48;
+    const count = 44;
     for (let i = 0; i < count; i++) {
       const a = (i / count) * Math.PI * 2 + (i % 3) * 0.015;
-      const r0 = innerR + ((i * 37) % 70);
+      const r0 = innerR + ((i * 37) % 60);
       ctx.beginPath();
       ctx.moveTo(Math.cos(a) * r0, Math.sin(a) * r0);
       ctx.lineTo(Math.cos(a - 0.012) * maxR, Math.sin(a - 0.012) * maxR);
       ctx.lineTo(Math.cos(a + 0.012) * maxR, Math.sin(a + 0.012) * maxR);
       ctx.closePath();
       ctx.fillStyle = i % 5 === 0 ? accentColor : '#090d16';
-      ctx.globalAlpha = alpha * (i % 5 === 0 ? 0.55 : 0.72);
+      ctx.globalAlpha = alpha * (i % 5 === 0 ? 0.52 : 0.66);
       ctx.fill();
     }
     ctx.restore();
@@ -555,7 +608,11 @@ export class Renderer16x9 {
   }
 
   _drawEffects(ctx, engine) {
-    const centerAnchor = { cx: this.width / 2, cy: this.height * 0.44, r: Math.min(this.width, this.height) * 0.24 };
+    const centerAnchor = {
+      cx: this.width / 2,
+      cy: this.layout.isPortrait ? this.layout.stageBottom * 0.56 : this.height * 0.44,
+      r: Math.min(this.width, this.height) * 0.22
+    };
 
     for (const rp of engine.ripples) {
       const a = rp.side === 'left' ? this.layout.leftView : rp.side === 'right' ? this.layout.rightView : centerAnchor;
@@ -598,18 +655,16 @@ export class Renderer16x9 {
     }
   }
 
-  // --- TOP CENTER GRIP-CAM PREVIEW (shows hand/wrist grip state rather than just arm bar angle!) ---
   _renderHandPanel(engine) {
     const ctx = this.hctx;
     const w = this.handW;
     const h = this.handH;
     const t = engine.time;
 
-    // Determine current visual grip state (proof-of-concept for future Grip-Cam mechanics)
     let gripLabel = 'GRIP: NEUTRAL';
     let gripAccent = '#e2e8f0';
-    let wristTwist = 0;   // -0.35 (rolled open) .. +0.35 (hooked inward)
-    let claspTight = 0;   // 0 = neutral, +1 = deep hook lock, -1 = fingers slipping
+    let wristTwist = 0;
+    let claspTight = 0;
 
     if (engine.playerGlueTimer > 0 || engine.aiGlueTimer > 0 || engine.handImpactType === 'hook') {
       gripLabel = 'GRIP: HOOK';
@@ -637,7 +692,6 @@ export class Renderer16x9 {
     ctx.save();
     ctx.clearRect(0, 0, w, h);
 
-    // Warm Manga radial backdrop
     const bg = ctx.createRadialGradient(w / 2, h * 0.45, 4, w / 2, h * 0.5, Math.max(w, h) * 0.72);
     bg.addColorStop(0, '#fff7ed');
     bg.addColorStop(0.58, '#fed7aa');
@@ -645,7 +699,6 @@ export class Renderer16x9 {
     ctx.fillStyle = bg;
     ctx.fillRect(0, 0, w, h);
 
-    // Subtle manga lines
     ctx.save();
     ctx.translate(w / 2, h * 0.48);
     ctx.strokeStyle = 'rgba(154, 52, 18, 0.22)';
@@ -653,117 +706,110 @@ export class Renderer16x9 {
     for (let i = 0; i < 16; i++) {
       const a = (i / 16) * Math.PI * 2;
       ctx.beginPath();
-      ctx.moveTo(Math.cos(a) * 18, Math.sin(a) * 18);
+      ctx.moveTo(Math.cos(a) * 14, Math.sin(a) * 14);
       ctx.lineTo(Math.cos(a) * w, Math.sin(a) * w);
       ctx.stroke();
     }
     ctx.restore();
 
-    // Subtle Grip-Cam Close-Up of two interlocked right hands (centered, showing wrist curl/roll)
     const cx = w / 2;
-    const cy = h * 0.54;
-    const tremor = (engine.myTrackErr > 0.35 || Math.abs(engine.armAngle) > 45) ? 1.4 : 0.4;
+    const cy = h * 0.50;
+    const scale = Math.min(1, w / 118);
+    const tremor = (engine.myTrackErr > 0.35 || Math.abs(engine.armAngle) > 45) ? 1.3 : 0.35;
     const jx = Math.sin(t * 54) * tremor;
     const jy = Math.cos(t * 48) * tremor * 0.6;
 
     ctx.save();
     ctx.translate(cx + jx, cy + jy);
+    ctx.scale(scale, scale);
     ctx.rotate(wristTwist);
 
     const spread = claspTight < 0 ? 5 : claspTight > 0 ? -3 : 0;
 
-    // Left forearm/wrist coming in from bottom-left (DE Normalo with white tape)
     ctx.fillStyle = '#f3c19d';
     ctx.strokeStyle = '#111827';
     ctx.lineWidth = 1.8;
     ctx.beginPath();
-    ctx.roundRect(-w * 0.46, 2, w * 0.38, 16, 6);
+    ctx.roundRect(-52, 2, 42, 15, 6);
     ctx.fill();
     ctx.stroke();
-    // White wrist wrap
     ctx.fillStyle = '#f8fafc';
-    ctx.fillRect(-26, 2, 10, 16);
-    ctx.strokeRect(-26, 2, 10, 16);
+    ctx.fillRect(-25, 2, 9, 15);
+    ctx.strokeRect(-25, 2, 9, 15);
 
-    // Right forearm/wrist coming in from bottom-right (TR Panzer)
     ctx.fillStyle = '#d4946a';
     ctx.beginPath();
-    ctx.roundRect(w * 0.08, 2, w * 0.38, 16, 6);
+    ctx.roundRect(10, 2, 42, 15, 6);
     ctx.fill();
     ctx.stroke();
 
-    // Interlocked Hands / Knuckles in center (spreads slightly on Slip/Toproll, locks tight on Hook!)
     ctx.fillStyle = '#d4946a';
     ctx.beginPath();
-    ctx.roundRect(-12 + spread * 0.5, -18, 26, 24, 8);
+    ctx.roundRect(-12 + spread * 0.5, -17, 25, 23, 8);
     ctx.fill();
     ctx.stroke();
 
     ctx.fillStyle = '#f5c7a3';
     ctx.beginPath();
-    ctx.roundRect(-16 - spread * 0.5, -14, 24, 22, 7);
+    ctx.roundRect(-15 - spread * 0.5, -13, 23, 21, 7);
     ctx.fill();
     ctx.stroke();
 
-    // Knuckle grip lines
     ctx.beginPath();
-    ctx.moveTo(-10 - spread * 0.5, -7);
-    ctx.lineTo(2 - spread * 0.5, -7);
-    ctx.moveTo(-10 - spread * 0.5, -1);
-    ctx.lineTo(2 - spread * 0.5, -1);
+    ctx.moveTo(-9 - spread * 0.5, -6);
+    ctx.lineTo(2 - spread * 0.5, -6);
+    ctx.moveTo(-9 - spread * 0.5, 0);
+    ctx.lineTo(2 - spread * 0.5, 0);
     ctx.strokeStyle = '#111827';
     ctx.lineWidth = 1.3;
     ctx.stroke();
 
-    // Visual grip highlight lines (curved rotation arrow on Toproll / lock brackets on Hook)
     if (claspTight > 0) {
       ctx.strokeStyle = '#c084fc';
       ctx.lineWidth = 2.2;
       ctx.beginPath();
-      ctx.arc(0, -4, 20, -0.5, 0.5);
+      ctx.arc(0, -4, 19, -0.5, 0.5);
       ctx.stroke();
       ctx.beginPath();
-      ctx.arc(0, -4, 20, Math.PI - 0.5, Math.PI + 0.5);
+      ctx.arc(0, -4, 19, Math.PI - 0.5, Math.PI + 0.5);
       ctx.stroke();
     } else if (wristTwist < -0.15) {
       ctx.strokeStyle = '#38bdf8';
       ctx.lineWidth = 2.2;
       ctx.beginPath();
-      ctx.arc(0, -6, 21, Math.PI * 1.15, Math.PI * 1.85);
+      ctx.arc(0, -6, 20, Math.PI * 1.15, Math.PI * 1.85);
       ctx.stroke();
     }
 
     ctx.restore();
 
-    // Clean small Grip-Status pill at bottom of Grip-Cam
-    ctx.fillStyle = 'rgba(9, 13, 22, 0.78)';
-    ctx.fillRect(0, h - 16, w, 16);
-    ctx.font = '800 9.5px system-ui, sans-serif';
+    ctx.fillStyle = 'rgba(9, 13, 22, 0.80)';
+    ctx.fillRect(0, h - 15, w, 15);
+    ctx.font = '800 8.5px system-ui, sans-serif';
     ctx.fillStyle = gripAccent;
     ctx.textAlign = 'center';
-    ctx.fillText(gripLabel, w / 2, h - 4.5);
+    ctx.fillText(gripLabel, w / 2, h - 4);
 
-    // Clear QTE Telegraph Overlay when AI starts one of the 3 moves!
     if (engine.incomingMove) {
       const def = MOVES_16X9[engine.incomingMove.type];
       const rem = clamp(engine.incomingMove.timer / engine.incomingMove.duration, 0, 1);
 
-      ctx.fillStyle = 'rgba(5, 8, 16, 0.62)';
+      ctx.fillStyle = 'rgba(5, 8, 16, 0.64)';
       ctx.fillRect(0, 0, w, h);
 
-      const ringR = 13 + rem * (Math.min(w, h) * 0.42);
+      const ringR = 11 + rem * (Math.min(w, h) * 0.42);
       ctx.beginPath();
       ctx.arc(w / 2, h / 2 - 2, ringR, 0, Math.PI * 2);
       ctx.strokeStyle = def.color;
-      ctx.lineWidth = 4;
+      ctx.lineWidth = 3.5;
       ctx.stroke();
 
-      this._drawMoveGlyph(ctx, w / 2, h / 2 - 4, def.symbol, def.color, 17);
+      this._drawMoveGlyph(ctx, w / 2, h / 2 - 4, def.symbol, def.color, Math.min(16, h * 0.24));
 
-      ctx.font = '900 10px system-ui, sans-serif';
+      ctx.font = '900 9px system-ui, sans-serif';
       ctx.fillStyle = def.color;
       ctx.textAlign = 'center';
-      ctx.fillText(def.name.toUpperCase(), w / 2, h - 5);
+      ctx.fillText(def.name.toUpperCase(), w / 2, h - 4);
     }
 
     ctx.restore();
@@ -774,13 +820,13 @@ export class Renderer16x9 {
     ctx.translate(cx, cy);
     ctx.strokeStyle = color;
     ctx.fillStyle = color;
-    ctx.lineWidth = 2.6;
+    ctx.lineWidth = 2.4;
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
 
     if (symbol === 'wave') {
       ctx.beginPath();
-      ctx.arc(0, 0, 3.2, 0, Math.PI * 2);
+      ctx.arc(0, 0, 3, 0, Math.PI * 2);
       ctx.fill();
       for (const r of [size * 0.48, size * 0.82]) {
         ctx.beginPath();
